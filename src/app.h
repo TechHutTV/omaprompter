@@ -2,7 +2,6 @@
 
 #include <QObject>
 #include <memory>
-#include <optional>
 
 #include "control.h"
 #include "filepicker.h"
@@ -48,6 +47,7 @@ signals:
     void notice(const QString &message);
 
 private:
-    // The text that couldn't be saved when asked to quit, so asking again leaves.
-    std::optional<QString> m_unsaved;
+    // Asked to quit with text that couldn't be saved, so asking again leaves.
+    // Typing, a save that works, or another script starts over.
+    bool m_quitAgain = false;
 };

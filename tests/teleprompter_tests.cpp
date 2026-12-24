@@ -782,7 +782,7 @@ private slots:
     }
 
     void quittingWaitsForTextThatCannotBeSaved() {
-        Desk desk({{"A.md", "aaa"}});
+        Desk desk({{"A.md", "aaa"}, {"B.md", "bbb"}});
         QVERIFY(desk.ready());
         QSignalSpy notices(desk.app.get(), &App::notice);
         desk.app->library.edit("precious");
@@ -799,6 +799,16 @@ private slots:
         QVERIFY(QFile::setPermissions(folder, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
         QVERIFY(desk.app->library.flush());
         QCOMPARE(contents(desk.script("A.md")), QByteArray("precious"));
+        // The warning was for that script: another one gets its own, even with
+        // the same words in it.
+        QVERIFY(desk.app->library.open("B.md"));
+        desk.app->library.edit("precious");
+        QVERIFY(QFile::setPermissions(folder, QFile::ReadOwner | QFile::ExeOwner));
+        notices.clear();
+        desk.window->close();
+        QVERIFY(!notices.isEmpty());
+        QVERIFY(notices.last().first().toString().contains("Quit again"));
+        QVERIFY(notices.last().first().toString().contains("B.md"));
     }
 
     // Monitors

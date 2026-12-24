@@ -13,6 +13,8 @@ App::App(const Places &places, std::unique_ptr<FilePicker> given, QObject *paren
       picker(given ? std::move(given) : std::make_unique<PortalFilePicker>()) {
     connect(&library, &Library::opened, this, [this] { prompter.load(library.text()); });
     connect(&library, &Library::textChanged, this, [this] { prompter.setText(library.text()); });
+    connect(&library, &Library::textChanged, this, [this] { m_quitAgain = false; });
+    connect(&library, &Library::savedChanged, this, [this] { m_quitAgain = false; });
     connect(&library, &Library::fileChanged, this, [this] {
         if (!library.file().isEmpty())
             settings.set("lastScript", library.file());
@@ -60,8 +62,8 @@ void App::quit() {
     const auto told = connect(&library, &Library::failed, this, [&why](const QString &message) { why = message; });
     const bool saved = library.flush();
     disconnect(told);
-    if (!saved && m_unsaved != library.text()) {
-        m_unsaved = library.text();
+    if (!saved && !m_quitAgain) {
+        m_quitAgain = true;
         emit notice(tr("%1. Quit again to leave without saving.").arg(why));
         return;
     }
