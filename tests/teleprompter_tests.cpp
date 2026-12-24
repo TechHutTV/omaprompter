@@ -1122,6 +1122,22 @@ private slots:
         QTRY_VERIFY(!trash->property("visible").toBool());
         QVERIFY(QFileInfo::exists(dir.filePath("scripts/Run.md")));
 
+        // Section names are listed as they are written.
+        app.library.edit("# Q & A <b>live</b>\nwords");
+        auto *sections = item(window->contentItem(), "sectionBox")->property("popup").value<QObject *>();
+        QMetaObject::invokeMethod(sections, "open");
+        QTRY_VERIFY(sections->property("opened").toBool());
+        QQuickItem *row = nullptr;
+        QMetaObject::invokeMethod(sections->property("contentItem").value<QQuickItem *>(), "itemAtIndex",
+                                  Q_RETURN_ARG(QQuickItem *, row), Q_ARG(int, 0));
+        QVERIFY(row);
+        const auto *name = row->property("contentItem").value<QQuickItem *>();
+        QCOMPARE(name->property("text").toString(), QString("Q & A <b>live</b>"));
+        QVERIFY(name->property("textFormat").isValid());
+        QCOMPARE(name->property("textFormat").toInt(), int(Qt::PlainText));
+        QMetaObject::invokeMethod(sections, "close");
+        QTRY_VERIFY(!sections->property("visible").toBool());
+
         // A problem is shown until it is read.
         emit app.library.failed("Something went wrong");
         QCOMPARE(item(window->contentItem(), "noticeText")->property("text").toString(), QString("Something went wrong"));

@@ -89,12 +89,27 @@ int main(int argc, char *argv[]) {
     QTemporaryDir copy;
     App::Places places;
     if (look) {
+        // Without a folder the places would be empty, which stands for the
+        // user's own.
+        if (!copy.isValid()) {
+            fprintf(stderr, "Couldn't make a folder for the screenshot: %s\n", qPrintable(copy.errorString()));
+            return 1;
+        }
         places = {copy.filePath("settings.json"), copy.filePath("scripts")};
-        QFile::copy(Settings::defaultFile(), places.settings);
         QDir().mkpath(places.library);
+        QList<std::pair<QString, QString>> files;
+        if (QFile::exists(Settings::defaultFile()))
+            files.append({Settings::defaultFile(), places.settings});
         const QDir scripts(Library::defaultFolder());
-        for (const QString &file : scripts.entryList(QDir::Files))
-            QFile::copy(scripts.filePath(file), places.library + '/' + file);
+        for (const QString &file : scripts.entryList(QDir::Files | QDir::Readable))
+            files.append({scripts.filePath(file), places.library + '/' + file});
+        for (const auto &[from, to] : std::as_const(files)) {
+            QFile file(from);
+            if (!file.copy(to)) {
+                fprintf(stderr, "Couldn't copy %s for the screenshot: %s\n", qPrintable(from), qPrintable(file.errorString()));
+                return 1;
+            }
+        }
     }
 
     Theme theme;
