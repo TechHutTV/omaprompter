@@ -799,8 +799,10 @@ private slots:
         desk.app->library.edit("precious too");
         for (const Qt::Key key : {Qt::Key_Q, Qt::Key_W}) {
             desk.app->library.edit(desk.app->library.text() + "!");
+            const auto before = notices.size();
             QTest::simulateEvent(desk.window, true, key, Qt::ControlModifier, {}, false);
             const auto asked = notices.size();
+            QVERIFY(asked > before);
             QVERIFY(notices.last().first().toString().contains("Quit again"));
             for (int i = 0; i < 3; ++i)
                 QTest::simulateEvent(desk.window, true, key, Qt::ControlModifier, {}, true);
