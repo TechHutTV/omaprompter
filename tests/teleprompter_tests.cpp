@@ -705,8 +705,34 @@ private slots:
 
         QCOMPARE(Screens::suggest({desk, plain, prompter}, "DP-3"), 2);
         QCOMPARE(Screens::suggest({desk, plain}, "DP-3"), 1);
+        // A virtual monitor that feeds a prompter has a name and nothing else.
+        const Screens::Monitor virtualOne{"", "", "", "PROMPTER", {1024, 600}};
+        QCOMPARE(Screens::suggest({desk, plain, virtualOne}, "DP-3"), 2);
         QCOMPARE(Screens::suggest({desk}, "DP-3"), 0);
         QCOMPARE(Screens::suggest({}, ""), -1);
+    }
+
+    void theKeyboardStaysWhereItIsWhenMonitorsChange() {
+        QTemporaryDir dir;
+        Settings settings(dir.filePath("settings.json"));
+        Screens screens(&settings);
+        QVERIFY(screens.connected());
+        QQuickWindow prompter, recorder;
+        screens.present(&prompter);
+        QVERIFY(QTest::qWaitForWindowActive(&prompter));
+        QCOMPARE(prompter.visibility(), QWindow::FullScreen);
+        recorder.show();
+        recorder.requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(&recorder));
+        // Any change to any monitor presents it again.
+        screens.present(&prompter);
+        QTest::qWait(50);
+        QVERIFY(recorder.isActive());
+        QVERIFY(prompter.isVisible());
+        // Back from being unplugged, it takes the keyboard as it did at first.
+        prompter.hide();
+        screens.present(&prompter);
+        QVERIFY(QTest::qWaitForWindowActive(&prompter));
     }
 
     // The command line
@@ -767,6 +793,12 @@ private slots:
         const auto missing = app.control.handle({{"command", "open"}, {"file", dir.filePath("missing.md")}});
         QVERIFY(!missing["ok"].toBool());
         QVERIFY(missing["error"].toString().contains("missing.md"));
+        // The launcher's permission to take the focus ends up where Qt looks.
+        const auto forget = qScopeGuard([] { qunsetenv("XDG_ACTIVATION_TOKEN"); });
+        QSignalSpy asked(&app.control, &Control::openRequested);
+        QVERIFY(app.control.handle({{"command", "open"}, {"activationToken", "a-token"}})["ok"].toBool());
+        QCOMPARE(qgetenv("XDG_ACTIVATION_TOKEN"), QByteArray("a-token"));
+        QCOMPARE(asked.size(), 1);
         run("play");
         app.library.create();
         QVERIFY(!run("status")["playing"].toBool());

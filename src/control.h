@@ -24,9 +24,8 @@ public:
     static QString socketPath();
 
 signals:
-    // The editor should come to the front, with the launcher's permission to
-    // take the focus when there is one.
-    void openRequested(const QString &activationToken);
+    // The editor should come to the front.
+    void openRequested();
 
 private:
     QJsonObject status() const;

@@ -35,7 +35,7 @@ int Screens::find(const QList<Monitor> &monitors, const QVariantMap &chosen) {
 
 int Screens::suggest(const QList<Monitor> &monitors, const QString &editor) {
     for (int i = 0; i < monitors.size(); ++i)
-        if ((monitors[i].maker + ' ' + monitors[i].model).contains("prompter", Qt::CaseInsensitive))
+        if (QStringList{monitors[i].maker, monitors[i].model, monitors[i].name}.join(' ').contains("prompter", Qt::CaseInsensitive))
             return i;
     for (int i = 0; i < monitors.size(); ++i)
         if (!editor.isEmpty() && monitors[i].name != editor)
@@ -111,9 +111,13 @@ void Screens::present(QWindow *window) {
     for (QScreen *screen : QGuiApplication::screens()) {
         if (screen->name() != m_monitors[m_index].name)
             continue;
+        // Already there: something else about the monitors changed, and the
+        // keyboard stays with whatever has it, such as the recorder.
+        if (window->isVisible() && window->screen() == screen)
+            return;
         // Wayland only takes a monitor for a window along with the request to
         // fill it, so a window that is already up goes away first.
-        if (window->isVisible() && window->screen() != screen)
+        if (window->isVisible())
             window->hide();
         window->setScreen(screen);
         window->setGeometry(screen->geometry());
