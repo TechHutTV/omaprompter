@@ -28,8 +28,8 @@ teleprompter mirror            Flip the text for a prompter's glass, or back
 teleprompter status            What is on the prompter, and how far along
 teleprompter list              The scripts in your library
 
-Add --json to any command for a full answer. Commands other than opening need
-the app to be running, and exit with 1 when it isn't.
+Add --json to any command for a full answer. Commands other than opening and
+status need the app to be running, and exit with 1 when it isn't.
 )";
 
 QString clock(double seconds) {

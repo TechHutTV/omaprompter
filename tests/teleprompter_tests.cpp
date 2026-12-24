@@ -395,6 +395,14 @@ private slots:
         // And forward again, to compare the two.
         r.prompter.goBack();
         QVERIFY(r.line() != before);
+        // Right after a move in one script, the first in another counts too.
+        r.prompter.nudge(3);
+        r.prompter.load(manyLines(10));
+        QVERIFY(!r.prompter.canReturn());
+        r.prompter.nudge(3);
+        QVERIFY(r.prompter.canReturn());
+        r.prompter.goBack();
+        QCOMPARE(r.line(), QString("line 1"));
     }
 
     void sectionsAreStops() {
@@ -499,6 +507,9 @@ private slots:
             QCOMPARE(settings.value("speed").toDouble(), 400.0);
             settings.set("speed", "quick");
             QCOMPARE(settings.value("speed").toDouble(), 400.0);
+            settings.set("speed", 142.4);
+            QCOMPARE(settings.value("speed").toDouble(), 142.0);
+            settings.set("speed", 400);
             settings.set("textColor", "tomato");
             QCOMPARE(settings.value("textColor").toString(), QString("#ff6347"));
             settings.set("textColor", "not a color");
@@ -517,6 +528,30 @@ private slots:
         again.reset();
         QCOMPARE(again.value("speed").toDouble(), 140.0);
         QCOMPARE(again.value("monitor").toMap().value("name").toString(), QString("DP-1"));
+    }
+
+    void settingsEditedByHandAreLeftAlone() {
+        QTemporaryDir dir;
+        const QString file = dir.filePath("settings.json");
+        QVERIFY(write(file, "{\"speed\": 150}"));
+        {
+            Settings settings(file);
+            QCOMPARE(settings.value("speed").toDouble(), 150.0);
+            QVERIFY(write(file, "{\"speed\": 222}"));
+            settings.set("speed", 150); // no change
+            settings.flush();
+        }
+        QCOMPARE(contents(file), QByteArray("{\"speed\": 222}"));
+        // A change that couldn't be saved is tried again.
+        Settings settings(file);
+        QSignalSpy failed(&settings, &Settings::failed);
+        settings.set("speed", 300);
+        QVERIFY(QFile::setPermissions(dir.path(), QFile::ReadOwner | QFile::ExeOwner));
+        settings.flush();
+        QVERIFY(QFile::setPermissions(dir.path(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        QCOMPARE(failed.size(), 1);
+        settings.flush();
+        QCOMPARE(Settings(file).value("speed").toDouble(), 300.0);
     }
 
     void brokenSettingsAreSetAside() {

@@ -17,6 +17,7 @@ ComboBox {
         leftPadding: 12
         rightPadding: 4
         text: box.displayText
+        textFormat: Text.PlainText
         font: box.font
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight

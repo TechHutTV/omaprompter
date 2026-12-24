@@ -1,5 +1,7 @@
 // Teleprompter: read a script while looking at the camera.
 
+#include <QDir>
+#include <QFile>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QKeySequence>
@@ -9,6 +11,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QSocketNotifier>
+#include <QTemporaryDir>
 #include <QThread>
 #include <QTimer>
 #include <QUrl>
@@ -47,7 +50,9 @@ int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
 
     // One app at a time: a second one hands over its file and leaves. The
-    // screenshots of `omarchy agent look app` stay clear of the user's own.
+    // screenshots of `omarchy agent look app` stay clear of the user's own, and
+    // work on a copy of the scripts and settings, so the keys pressed for one
+    // change neither.
     const bool look = qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT");
     QLockFile lock(Control::socketPath() + ".lock");
     lock.setStaleLockTime(0);
@@ -81,8 +86,19 @@ int main(int argc, char *argv[]) {
     Translator translator;
     app.installTranslator(&translator);
 
+    QTemporaryDir copy;
+    App::Places places;
+    if (look) {
+        places = {copy.filePath("settings.json"), copy.filePath("scripts")};
+        QFile::copy(Settings::defaultFile(), places.settings);
+        QDir().mkpath(places.library);
+        const QDir scripts(Library::defaultFolder());
+        for (const QString &file : scripts.entryList(QDir::Files))
+            QFile::copy(scripts.filePath(file), places.library + '/' + file);
+    }
+
     Theme theme;
-    App teleprompter;
+    App teleprompter(places);
 
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);

@@ -64,7 +64,10 @@ QVariantMap Settings::defaults() {
 QVariant Settings::checked(const QString &key, const QVariant &value, const QVariant &fallback) {
     if (const auto range = ranges().constFind(key); range != ranges().constEnd()) {
         bool number = false;
-        const double wanted = value.toDouble(&number);
+        double wanted = value.toDouble(&number);
+        // Shown and used as whole numbers, so kept as them.
+        if (key == "speed" || key == "countdown")
+            wanted = std::round(wanted);
         return number && std::isfinite(wanted) ? qBound(range->low, wanted, range->high) : fallback;
     }
     if (choices().contains(key))
@@ -80,12 +83,12 @@ QVariant Settings::checked(const QString &key, const QVariant &value, const QVar
     return value.typeId() == QMetaType::QString ? value : fallback;
 }
 
+QString Settings::defaultFile() {
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/teleprompter/settings.json";
+}
+
 Settings::Settings(const QString &file, QObject *parent)
-    : QObject(parent),
-      m_file(file.isEmpty()
-                 ? QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/teleprompter/settings.json"
-                 : file),
-      m_values(defaults()) {
+    : QObject(parent), m_file(file.isEmpty() ? defaultFile() : file), m_values(defaults()) {
     m_save.setSingleShot(true);
     m_save.setInterval(400);
     connect(&m_save, &QTimer::timeout, this, &Settings::flush);
@@ -108,8 +111,7 @@ Settings::Settings(const QString &file, QObject *parent)
 }
 
 Settings::~Settings() {
-    if (m_save.isActive())
-        flush();
+    flush();
 }
 
 void Settings::set(const QString &key, const QVariant &value) {
@@ -120,6 +122,7 @@ void Settings::set(const QString &key, const QVariant &value) {
     if (next == *current)
         return;
     m_values.insert(key, next);
+    m_changed = true;
     m_save.start();
     emit changed();
 }
@@ -131,16 +134,22 @@ void Settings::reset() {
     if (fresh == m_values)
         return;
     m_values = fresh;
+    m_changed = true;
     m_save.start();
     emit changed();
 }
 
 void Settings::flush() {
     m_save.stop();
+    if (!m_changed)
+        return;
     QDir().mkpath(QFileInfo(m_file).absolutePath());
     QSaveFile file(m_file);
     file.setDirectWriteFallback(false);
     const QByteArray contents = QJsonDocument(QJsonObject::fromVariantMap(m_values)).toJson();
-    if (!file.open(QIODevice::WriteOnly) || file.write(contents) != contents.size() || !file.commit())
+    if (!file.open(QIODevice::WriteOnly) || file.write(contents) != contents.size() || !file.commit()) {
         emit failed(tr("Couldn't save the settings: %1").arg(file.errorString()));
+        return;
+    }
+    m_changed = false;
 }

@@ -71,6 +71,7 @@ Rectangle {
                     anchors.leftMargin: 12
                     anchors.rightMargin: 8
                     text: row.modelData.title
+                    textFormat: Text.PlainText
                     horizontalAlignment: Text.AlignLeft
                     elide: Text.ElideRight
                 }

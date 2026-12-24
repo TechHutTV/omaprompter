@@ -34,10 +34,12 @@ QString cleanTitle(QString title) {
 
 } // namespace
 
+QString Library::defaultFolder() {
+    return QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/Teleprompter";
+}
+
 Library::Library(const QString &folder, QObject *parent)
-    : QObject(parent),
-      m_folder(folder.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/Teleprompter"
-                                : folder) {
+    : QObject(parent), m_folder(folder.isEmpty() ? defaultFolder() : folder) {
     m_save.setSingleShot(true);
     m_save.setInterval(600);
     connect(&m_save, &QTimer::timeout, this, &Library::flush);
