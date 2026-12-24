@@ -90,7 +90,9 @@ o.bind("SUPER + F12", "Teleprompter faster", "teleprompter faster")
 
 ## Elgato Prompter
 
-The Elgato Prompter is a DisplayLink display, so Linux only sees it as a monitor once the `evdi` kernel module and the DisplayLink driver are installed. Both are in the AUR, as `evdi-dkms` and `displaylink`. After that, choose it under **Monitor**. This app hasn't been tried on one yet.
+The Elgato Prompter is a DisplayLink display of 1024 × 600, so Linux only sees it once the `evdi` kernel module and the DisplayLink driver are installed. Both are in the AUR, as `evdi-dkms` and `displaylink`. After that, choose "Elgato Prom." under **Monitor**. It shows text the right way round, so leave the mirroring off.
+
+The prompter's view has been tried on a real one, drawn straight to the display at 60 frames a second. Using it as a monitor in Hyprland hasn't been tried yet, and is [reported not to work](https://github.com/data-goblin/omgato) with an NVIDIA card.
 
 ## Development
 

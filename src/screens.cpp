@@ -34,9 +34,13 @@ int Screens::find(const QList<Monitor> &monitors, const QVariantMap &chosen) {
 }
 
 int Screens::suggest(const QList<Monitor> &monitors, const QString &editor) {
-    for (int i = 0; i < monitors.size(); ++i)
-        if (QStringList{monitors[i].maker, monitors[i].model, monitors[i].name}.join(' ').contains("prompter", Qt::CaseInsensitive))
+    for (int i = 0; i < monitors.size(); ++i) {
+        const QString says = QStringList{monitors[i].maker, monitors[i].model, monitors[i].name}.join(' ');
+        // Elgato's own calls itself "Elgato Prom.", as a display's name has
+        // room for 13 letters.
+        if (says.contains("prompter", Qt::CaseInsensitive) || says.contains("elgato prom", Qt::CaseInsensitive))
             return i;
+    }
     for (int i = 0; i < monitors.size(); ++i)
         if (!editor.isEmpty() && monitors[i].name != editor)
             return i;
