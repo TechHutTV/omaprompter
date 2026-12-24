@@ -113,7 +113,7 @@ What it says:
 
 | Part | What it does |
 | --- | --- |
-| `SUBSYSTEM`, `KERNEL`, `DEVPATH` | Picks the displays made by the DisplayLink driver, `evdi` |
+| `SUBSYSTEM`, `KERNEL`, `DEVTYPE`, `DEVPATH` | Picks the displays made by the DisplayLink driver, `evdi` |
 | `ENV{ID_SEAT}="seat-prompter"` | Moves them off the desktop's seat, so Hyprland ignores them. The app looks for this name |
 | `TAG-="uaccess"`, `TAG-="master-of-seat"` | Keeps the login manager from giving them back |
 | `MODE`, `RUN` | Closes them to everyone, then opens them to you |

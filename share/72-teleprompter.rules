@@ -3,4 +3,4 @@
 #
 # ID_SEAT, TAG-  takes the display off the desktop's seat, so Hyprland ignores it
 # MODE, RUN      lets this user, and no other, draw on it
-SUBSYSTEM=="drm", KERNEL=="card[0-9]*", DEVPATH=="/devices/platform/evdi.*", ENV{ID_SEAT}="seat-prompter", TAG-="uaccess", TAG-="master-of-seat", MODE="0600", RUN+="/usr/bin/setfacl -m u:@USER@:rw $devnode"
+SUBSYSTEM=="drm", KERNEL=="card[0-9]*", ENV{DEVTYPE}=="drm_minor", DEVPATH=="/devices/platform/evdi.*", ENV{ID_SEAT}="seat-prompter", TAG-="uaccess", TAG-="master-of-seat", MODE="0600", RUN+="/usr/bin/setfacl -m u:@USER@:rw $devnode"
