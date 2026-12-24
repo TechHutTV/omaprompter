@@ -41,7 +41,8 @@ public:
     Q_INVOKABLE void choose(int index);
     // Tells which monitor the editor is on, which is the last one to pick.
     Q_INVOKABLE void setEditor(QWindow *window);
-    // Puts a window over the whole of the chosen monitor.
+    // Puts a window over the whole of the chosen monitor, with the keyboard.
+    // One that is already there is left as it is.
     Q_INVOKABLE void present(QWindow *window);
 
     // The monitor that was chosen: the same one in the same port, else the
@@ -49,8 +50,8 @@ public:
     // doesn't say what it is, only counts in its own port, so the script never
     // jumps to the other of two alike. -1 when it isn't there.
     static int find(const QList<Monitor> &monitors, const QVariantMap &chosen);
-    // The one to start with: a prompter if one says it is, else any the
-    // editor isn't on.
+    // The one to start with: a prompter if one says it is, by its make or by
+    // the name a virtual one was given, else any the editor isn't on.
     static int suggest(const QList<Monitor> &monitors, const QString &editor);
 
 signals:

@@ -84,7 +84,12 @@ QJsonObject Control::handle(const QJsonObject &request) {
             opened = m_library->import(QUrl::fromLocalFile(file));
             disconnect(told);
         }
-        emit openRequested(request["activationToken"].toString());
+        // The launcher's permission to take the focus, which it gave to the
+        // second app. Qt's Wayland plugin looks for it here when a window asks
+        // to be activated, and takes it out again.
+        if (const QString token = request["activationToken"].toString(); !token.isEmpty())
+            qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
+        emit openRequested();
         if (!opened)
             return refuse(why);
     } else if (command == "list") {
