@@ -56,6 +56,9 @@ public:
     static bool decode(const QByteArray &bytes, QString *text);
 
 signals:
+    // Another script is about to take this one's place, or the app to close:
+    // the last moment for a title still being typed to name this one.
+    void leaving();
     void scriptsChanged();
     void fileChanged();
     void textChanged();

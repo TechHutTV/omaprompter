@@ -8,6 +8,7 @@
   "%1 left": "%1 tilbage",
   "%1 to read": "%1 at læse",
   "%1 was changed by another program, so your version was saved as %2.": "%1 blev ændret af et andet program, så din version blev gemt som %2.",
+  "%1. Quit again to leave without saving.": "%1. Afslut igen for at lukke uden at gemme.",
   "%Ln seconds": {
     "one": "%Ln sekund",
     "other": "%Ln sekunder"

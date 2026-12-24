@@ -8,6 +8,7 @@
   "%1 left": "%1 left",
   "%1 to read": "%1 to read",
   "%1 was changed by another program, so your version was saved as %2.": "%1 was changed by another program, so your version was saved as %2.",
+  "%1. Quit again to leave without saving.": "%1. Quit again to leave without saving.",
   "%Ln seconds": {
     "one": "%Ln second",
     "other": "%Ln seconds"

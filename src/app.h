@@ -30,7 +30,8 @@ public:
     void begin();
     void save();
     // Leaves for good, saving on the way. Qt's own quit asks every window to
-    // close first, and the editor only hides while the script is up.
+    // close first, and the editor only hides while the script is up. When the
+    // script can't be saved it stays open once to say so.
     Q_INVOKABLE void quit();
 
     Settings settings;
@@ -44,4 +45,9 @@ public:
 signals:
     // Something the user should know, in their language.
     void notice(const QString &message);
+
+private:
+    // Asked to quit with text that couldn't be saved, so asking again leaves.
+    // Typing, a save that works, or another script starts over.
+    bool m_quitAgain = false;
 };

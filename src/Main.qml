@@ -39,12 +39,11 @@ ApplicationWindow {
     // Closing the editor while the script is up leaves it up; the editor is
     // back once it comes down.
     onClosing: close => {
-        if (prompter.shown && screens.connected) {
-            close.accepted = false
+        close.accepted = false
+        if (prompter.shown && screens.connected)
             win.hide()
-        } else {
+        else
             app.quit()
-        }
     }
 
     Connections {
@@ -53,6 +52,8 @@ ApplicationWindow {
     }
     Connections {
         target: library
+        function onLeaving() { titleField.commit() }
+        function onFileChanged() { if (!titleField.typing) titleField.follow() }
         function onOpened() {
             editor.text = library.text
             if (library.text === "")
@@ -90,8 +91,9 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+O"; onActivated: picker.openScript() }
     Shortcut { sequence: "F2"; onActivated: { titleField.forceActiveFocus(); titleField.selectAll() } }
     Shortcut { sequence: "Ctrl+E"; onActivated: editor.forceActiveFocus() }
-    Shortcut { sequence: "Ctrl+W"; onActivated: win.close() }
-    Shortcut { sequence: "Ctrl+Q"; onActivated: app.quit() }
+    // Held down, these would answer their own question about unsaved text.
+    Shortcut { sequence: "Ctrl+W"; autoRepeat: false; onActivated: win.close() }
+    Shortcut { sequence: "Ctrl+Q"; autoRepeat: false; onActivated: app.quit() }
 
     // Right-to-left languages mirror the window; the Translator sets the
     // application's layout direction.
@@ -127,7 +129,21 @@ ApplicationWindow {
                     leftPadding: 10
                     font.pixelSize: 20
                     font.bold: true
-                    text: library.title
+                    // A title being typed stays when the script is saved under
+                    // a name of its own meanwhile, and names the script it was
+                    // typed for even when another one is opened.
+                    property bool typing: false
+                    function follow() {
+                        typing = false
+                        text = library.title
+                    }
+                    function commit() {
+                        if (typing)
+                            library.rename(text)
+                        follow()
+                    }
+                    Component.onCompleted: follow()
+                    onTextEdited: typing = true
                     // Material floats a placeholder above the text as a label,
                     // so it is only there when there is no text.
                     placeholderText: text === "" && !activeFocus ? qsTr("Untitled") : ""
@@ -137,12 +153,9 @@ ApplicationWindow {
                         color: Qt.alpha(theme.foreground, titleField.activeFocus || titleField.hovered ? .06 : 0)
                     }
                     onAccepted: editor.forceActiveFocus()
-                    onEditingFinished: {
-                        library.rename(text)
-                        text = Qt.binding(() => library.title)
-                    }
+                    onEditingFinished: commit()
                     Keys.onEscapePressed: {
-                        text = Qt.binding(() => library.title)
+                        follow()
                         preview.forceActiveFocus()
                     }
                 }
