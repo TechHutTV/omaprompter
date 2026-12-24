@@ -795,6 +795,19 @@ private slots:
         QVERIFY(notices.last().first().toString().contains("Quit again"));
         QVERIFY(notices.last().first().toString().contains("A.md"));
         QCOMPARE(desk.app->library.text(), QString("precious"));
+        // Holding the key down is asking once: only the first press counts.
+        desk.app->library.edit("precious too");
+        for (const Qt::Key key : {Qt::Key_Q, Qt::Key_W}) {
+            desk.app->library.edit(desk.app->library.text() + "!");
+            QTest::simulateEvent(desk.window, true, key, Qt::ControlModifier, {}, false);
+            const auto asked = notices.size();
+            QVERIFY(notices.last().first().toString().contains("Quit again"));
+            for (int i = 0; i < 3; ++i)
+                QTest::simulateEvent(desk.window, true, key, Qt::ControlModifier, {}, true);
+            QTest::simulateEvent(desk.window, false, key, Qt::ControlModifier, {}, false);
+            QCOMPARE(notices.size(), asked);
+        }
+        desk.app->library.edit("precious");
         // Once there is room again it is saved like any other.
         QVERIFY(QFile::setPermissions(folder, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
         QVERIFY(desk.app->library.flush());

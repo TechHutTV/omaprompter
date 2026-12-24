@@ -91,8 +91,9 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+O"; onActivated: picker.openScript() }
     Shortcut { sequence: "F2"; onActivated: { titleField.forceActiveFocus(); titleField.selectAll() } }
     Shortcut { sequence: "Ctrl+E"; onActivated: editor.forceActiveFocus() }
-    Shortcut { sequence: "Ctrl+W"; onActivated: win.close() }
-    Shortcut { sequence: "Ctrl+Q"; onActivated: app.quit() }
+    // Held down, these would answer their own question about unsaved text.
+    Shortcut { sequence: "Ctrl+W"; autoRepeat: false; onActivated: win.close() }
+    Shortcut { sequence: "Ctrl+Q"; autoRepeat: false; onActivated: app.quit() }
 
     // Right-to-left languages mirror the window; the Translator sets the
     // application's layout direction.
