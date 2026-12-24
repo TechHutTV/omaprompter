@@ -1078,7 +1078,11 @@ private slots:
         Desk desk({{"A.md", "a"}}, std::move(owned));
         QVERIFY(desk.ready());
         QStringList notices;
-        connect(desk.app.get(), &App::notice, this, [&](const QString &message) { notices << message; });
+        // Not the one about the screen saver, where there is none.
+        connect(desk.app.get(), &App::notice, this, [&](const QString &message) {
+            if (message.contains("Elgato Prom."))
+                notices << message;
+        });
         output.problem = "another program is using it";
         desk.app->prompter.setShown(true);
         QTRY_COMPARE(notices, QStringList{"Couldn't show the script on Elgato Prom.: another program is using it"});
