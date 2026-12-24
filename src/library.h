@@ -52,6 +52,7 @@ public:
     // Saves now. False when it couldn't, with failed() saying why.
     Q_INVOKABLE bool flush();
 
+    static QString defaultFolder();
     static bool decode(const QByteArray &bytes, QString *text);
 
 signals:

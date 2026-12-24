@@ -142,6 +142,8 @@ void Prompter::load(const QString &text) {
     m_layout.setScript(text);
     m_base = m_glide = 0;
     m_return = -1;
+    // The first move in this script isn't part of the last one in another.
+    m_lastByHand = m_clock() - sameMove - 1;
     m_fresh = true;
     emit layoutChanged();
     emit positionChanged();

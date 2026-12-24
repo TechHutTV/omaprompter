@@ -1,5 +1,7 @@
 // Teleprompter: read a script while looking at the camera.
 
+#include <QDir>
+#include <QFile>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QKeySequence>
@@ -9,6 +11,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QSocketNotifier>
+#include <QTemporaryDir>
 #include <QThread>
 #include <QTimer>
 #include <QUrl>
@@ -47,7 +50,9 @@ int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
 
     // One app at a time: a second one hands over its file and leaves. The
-    // screenshots of `omarchy agent look app` stay clear of the user's own.
+    // screenshots of `omarchy agent look app` stay clear of the user's own, and
+    // work on a copy of the scripts and settings, so the keys pressed for one
+    // change neither.
     const bool look = qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT");
     QLockFile lock(Control::socketPath() + ".lock");
     lock.setStaleLockTime(0);
@@ -81,8 +86,34 @@ int main(int argc, char *argv[]) {
     Translator translator;
     app.installTranslator(&translator);
 
+    QTemporaryDir copy;
+    App::Places places;
+    if (look) {
+        // Without a folder the places would be empty, which stands for the
+        // user's own.
+        if (!copy.isValid()) {
+            fprintf(stderr, "Couldn't make a folder for the screenshot: %s\n", qPrintable(copy.errorString()));
+            return 1;
+        }
+        places = {copy.filePath("settings.json"), copy.filePath("scripts")};
+        QDir().mkpath(places.library);
+        QList<std::pair<QString, QString>> files;
+        if (QFile::exists(Settings::defaultFile()))
+            files.append({Settings::defaultFile(), places.settings});
+        const QDir scripts(Library::defaultFolder());
+        for (const QString &file : scripts.entryList(QDir::Files | QDir::Readable))
+            files.append({scripts.filePath(file), places.library + '/' + file});
+        for (const auto &[from, to] : std::as_const(files)) {
+            QFile file(from);
+            if (!file.copy(to)) {
+                fprintf(stderr, "Couldn't copy %s for the screenshot: %s\n", qPrintable(from), qPrintable(file.errorString()));
+                return 1;
+            }
+        }
+    }
+
     Theme theme;
-    App teleprompter;
+    App teleprompter(places);
 
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);

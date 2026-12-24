@@ -17,9 +17,28 @@ ComboBox {
         leftPadding: 12
         rightPadding: 4
         text: box.displayText
+        textFormat: Text.PlainText
         font: box.font
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
+    }
+    // Material's own row takes "&" for a shortcut and tags for formatting.
+    delegate: MenuItem {
+        id: choice
+        required property var modelData
+        required property int index
+        width: ListView.view.width
+        highlighted: box.highlightedIndex === index
+        hoverEnabled: box.hoverEnabled
+        Accessible.name: modelData
+        contentItem: Label {
+            text: choice.modelData
+            textFormat: Text.PlainText
+            font: choice.font
+            color: box.currentIndex === choice.index ? theme.accent : theme.foreground
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
     }
     background: Rectangle {
         radius: theme.radius
