@@ -9,7 +9,7 @@ Teleprompter is a prompter app for Omarchy. Write or paste a script, put it on a
 ## What it does
 
 - Keeps your scripts as plain `.md` and `.txt` files in `~/Documents/Teleprompter`, saved as you type. Edits show up on the prompter at once, including edits made in another program.
-- Fills the monitor you choose, and remembers it by make and model. If it's unplugged, the script pauses, and it comes back when the monitor does.
+- Fills the monitor you choose, or an [Elgato Prompter](#elgato-prompter) the desktop can't use, and remembers it by make and model. If it's unplugged, the script pauses, and it comes back when the monitor does.
 - Mirrors the text left to right, top to bottom, or both, for a prompter's glass.
 - Scrolls smoothly at a set number of words a minute, with a countdown before you start and the time left on screen.
 - Keeps your place when you edit the script or change the text size.
@@ -90,9 +90,40 @@ o.bind("SUPER + F12", "Teleprompter faster", "teleprompter faster")
 
 ## Elgato Prompter
 
-The Elgato Prompter is a DisplayLink display of 1024 × 600, so Linux only sees it once the `evdi` kernel module and the DisplayLink driver are installed. Both are in the AUR, as `evdi-dkms` and `displaylink`. After that, choose "Elgato Prom." under **Monitor**. It shows text the right way round, so leave the mirroring off.
+The Elgato Prompter is a DisplayLink display of 1024 × 600. The app draws on it directly instead of going through Hyprland, which is [reported not to work](https://github.com/data-goblin/omgato) with this display on an NVIDIA card. Windows can't get lost on it, and it never takes the keyboard from your recorder.
 
-The prompter's view has been tried on a real one, drawn straight to the display at 60 frames a second. Using it as a monitor in Hyprland hasn't been tried yet, and is [reported not to work](https://github.com/data-goblin/omgato) with an NVIDIA card.
+To set it up:
+
+1. Install the driver, `evdi-dkms` and `displaylink`, from the AUR. `evdi-dkms` also needs the headers for your kernel, such as `linux-omarchy-headers`.
+2. Unplug the Prompter and install [the udev rule](#the-udev-rule).
+3. Plug it in and choose "Elgato Prom." under **Monitor**, if it isn't chosen already. It shows text the right way round, so leave the mirroring off.
+
+There is no window on the Prompter, so its keys work in the editor's window instead. While another app has the keyboard, use [keybindings](#keybindings-and-the-command-line). If you close the editor, opening Teleprompter again brings it back.
+
+### The udev rule
+
+Linux hands every display to the desktop. This rule keeps DisplayLink displays out of Hyprland's reach and lets you, and no other user, draw on them. Without it, the app can't use the Prompter directly.
+
+```sh
+sed "s/@USER@/$USER/" /usr/share/teleprompter/72-teleprompter.rules | sudo tee /etc/udev/rules.d/72-teleprompter.rules
+sudo udevadm control --reload
+```
+
+What it says:
+
+| Part | What it does |
+| --- | --- |
+| `SUBSYSTEM`, `KERNEL`, `DEVPATH` | Picks the displays made by the DisplayLink driver, `evdi` |
+| `ENV{ID_SEAT}="seat-prompter"` | Moves them off the desktop's seat, so Hyprland ignores them. The app looks for this name |
+| `TAG-="uaccess"`, `TAG-="master-of-seat"` | Keeps the login manager from giving them back |
+| `MODE`, `RUN` | Closes them to everyone, then opens them to you |
+
+It covers **every** DisplayLink display, so a DisplayLink dock or monitor will stay dark on the desktop while the rule is installed. To undo it, unplug the Prompter, then:
+
+```sh
+sudo rm /etc/udev/rules.d/72-teleprompter.rules
+sudo udevadm control --reload
+```
 
 ## Development
 
@@ -103,7 +134,7 @@ bin/build
 bin/test
 ```
 
-`src/prompter.cpp` works out where the text is from the clock, `src/promptlayout.cpp` breaks it into lines, and `src/prompttext.cpp` draws it. The preview and the prompter share all three. Settings are in `~/.config/teleprompter/settings.json`.
+`src/prompter.cpp` works out where the text is from the clock, `src/promptlayout.cpp` breaks it into lines, and `src/prompttext.cpp` draws it. The preview and the prompter share all three. `src/drmoutput.cpp` finds the displays the desktop leaves alone and puts frames on them, and `src/directview.cpp` draws those frames. Settings are in `~/.config/teleprompter/settings.json`.
 
 ## License
 

@@ -38,6 +38,7 @@
   "Couldn't rename %1: %2": "Kunne ikke omdøbe %1: %2",
   "Couldn't save %1: %2": "Kunne ikke gemme %1: %2",
   "Couldn't save the settings: %1": "Kunne ikke gemme indstillingerne: %1",
+  "Couldn't show the script on %1: %2": "Kunne ikke vise manuskriptet på %1: %2",
   "Countdown": "Nedtælling",
   "Cues and sections": "Stikord og afsnit",
   "Default font": "Standardskrift",
@@ -66,6 +67,7 @@
   "Open": "Åbn",
   "Open a file": "Åbn en fil",
   "Open a script": "Åbn et manuskript",
+  "OpenGL isn't available": "OpenGL er ikke tilgængeligt",
   "Open…": "Åbn…",
   "Page Up and Page Down, for remotes and pedals": "Page Up og Page Down, til fjernbetjeninger og pedaler",
   "Pause": "Pause",
@@ -110,5 +112,6 @@
   "Words": "Ord",
   "Write or paste your script here.": "Skriv eller indsæt dit manuskript her.",
   "Your scripts are kept here as you write them": "Dine manuskripter gemmes her, mens du skriver dem",
-  "[square brackets] are cues for you, not words to say": "[kantede parenteser] er stikord til dig, ikke ord, der skal siges"
+  "[square brackets] are cues for you, not words to say": "[kantede parenteser] er stikord til dig, ikke ord, der skal siges",
+  "another program is using it": "et andet program bruger den"
 }

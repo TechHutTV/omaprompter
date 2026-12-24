@@ -38,6 +38,7 @@
   "Couldn't rename %1: %2": "Couldn't rename %1: %2",
   "Couldn't save %1: %2": "Couldn't save %1: %2",
   "Couldn't save the settings: %1": "Couldn't save the settings: %1",
+  "Couldn't show the script on %1: %2": "Couldn't show the script on %1: %2",
   "Countdown": "Countdown",
   "Cues and sections": "Cues and sections",
   "Default font": "Default font",
@@ -66,6 +67,7 @@
   "Open": "Open",
   "Open a file": "Open a file",
   "Open a script": "Open a script",
+  "OpenGL isn't available": "OpenGL isn't available",
   "Open…": "Open…",
   "Page Up and Page Down, for remotes and pedals": "Page Up and Page Down, for remotes and pedals",
   "Pause": "Pause",
@@ -110,5 +112,6 @@
   "Words": "Words",
   "Write or paste your script here.": "Write or paste your script here.",
   "Your scripts are kept here as you write them": "Your scripts are kept here as you write them",
-  "[square brackets] are cues for you, not words to say": "[square brackets] are cues for you, not words to say"
+  "[square brackets] are cues for you, not words to say": "[square brackets] are cues for you, not words to say",
+  "another program is using it": "another program is using it"
 }

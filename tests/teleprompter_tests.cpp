@@ -20,6 +20,7 @@
 
 #include "app.h"
 #include "cli.h"
+#include "drmoutput.h"
 #include "prompttext.h"
 #include "script.h"
 #include "theme.h"
@@ -71,6 +72,48 @@ public:
     int asked = 0;
 };
 
+// Stands in for a prompter the desktop leaves alone, and keeps what it shows.
+class FakeOutput : public Output {
+public:
+    QList<Monitor> monitors() const override { return plugged ? QList<Monitor>{prompter} : QList<Monitor>(); }
+    QSize start(const QString &name, QString *why) override {
+        if (!problem.isEmpty()) {
+            *why = problem;
+            return {};
+        }
+        on = name;
+        return prompter.size;
+    }
+    void stop() override {
+        on.clear();
+        m_next.stop();
+    }
+    void show(const QImage &image) override {
+        early += m_next.isActive();
+        frame = image.copy();
+        ++frames;
+        m_next.start(5);
+    }
+    void plug(bool in) {
+        plugged = in;
+        emit changed();
+    }
+
+    FakeOutput() {
+        m_next.setSingleShot(true);
+        connect(&m_next, &QTimer::timeout, this, &Output::shown);
+    }
+
+    Monitor prompter{"IDI", "Elgato Prom.", "", "DVI-I-1", {1024, 600}, true};
+    bool plugged = true;
+    QString problem, on;
+    QImage frame;
+    int frames = 0, early = 0;
+
+private:
+    QTimer m_next;
+};
+
 // A prompter on a 1000 × 1000 stage whose clock only moves when told to.
 struct Reading {
     QTemporaryDir dir;
@@ -117,12 +160,12 @@ struct Desk {
     QQmlApplicationEngine engine;
     QQuickWindow *window = nullptr;
 
-    explicit Desk(const QMap<QString, QByteArray> &files) {
+    explicit Desk(const QMap<QString, QByteArray> &files, std::unique_ptr<Output> output = nullptr) {
         QDir(dir.path()).mkpath("scripts");
         for (auto it = files.begin(); it != files.end(); ++it)
             write(script(it.key()), it.value());
         app = std::make_unique<App>(App::Places{dir.filePath("settings.json"), dir.filePath("scripts")},
-                                    std::make_unique<FakePicker>());
+                                    std::make_unique<FakePicker>(), std::move(output));
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
         app->expose(engine.rootContext());
@@ -252,6 +295,14 @@ QMap<QString, bool> translatables(const QString &folder, QStringList *problems) 
         }
     }
     return found;
+}
+
+// It isn't a child of the editor's window.
+QQuickWindow *prompterWindow(const Desk &desk) {
+    for (QWindow *window : QGuiApplication::topLevelWindows())
+        if (window->objectName() == "prompterWindow" && qmlEngine(window) == &desk.engine)
+            return qobject_cast<QQuickWindow *>(window);
+    return nullptr;
 }
 
 } // namespace
@@ -920,6 +971,128 @@ private slots:
     }
 
     // The command line
+
+    void displaysSayWhatTheyAre() {
+        QByteArray edid(128, 0);
+        edid[8] = 0x24; // I, D and I, five bits each
+        edid[9] = char(0x89);
+        edid[54] = 1; // a timing, which isn't text
+        edid.replace(72, 18, QByteArray("\0\0\0\xff\0" "A1234\n       ", 18));
+        edid.replace(90, 18, QByteArray("\0\0\0\xfc\0" "Elgato Prom.\n", 18));
+        const Monitor monitor = DrmOutput::describe(edid);
+        QCOMPARE(monitor.maker, "IDI");
+        QCOMPARE(monitor.model, "Elgato Prom.");
+        QCOMPARE(monitor.serial, "A1234");
+        QCOMPARE(DrmOutput::describe(edid.left(100)).id(), Monitor().id());
+    }
+
+    void aDisplayTheDesktopLeavesAloneIsDrawnOnDirectly() {
+        auto owned = std::make_unique<FakeOutput>();
+        FakeOutput &output = *owned;
+        Desk desk({{"A.md", manyLines(200).toUtf8()}}, std::move(owned));
+        QVERIFY(desk.ready());
+        App &app = *desk.app;
+        app.settings.set("countdown", 0);
+        // The desktop leaving it alone is what makes it the prompter.
+        QCOMPARE(app.screens.label(), "Elgato Prom.");
+        QCOMPARE(app.prompter.stage(), QSizeF(1024, 600));
+        QCOMPARE(output.frames, 0);
+
+        auto *editor = item(desk.window->contentItem(), "editor");
+        editor->forceActiveFocus();
+        app.prompter.setShown(true);
+        QTRY_VERIFY(output.frames > 0);
+        QCOMPARE(output.on, "DVI-I-1");
+        QCOMPARE(output.frame.size(), QSize(1024, 600));
+        // It is remembered, no window goes up, and the desk keeps the keyboard,
+        // with the prompter's keys working there.
+        QCOMPARE(app.settings.value("monitor").toMap().value("name").toString(), "DVI-I-1");
+        QVERIFY(!prompterWindow(desk)->isVisible());
+        QVERIFY(desk.window->isActive());
+        QVERIFY(!editor->hasActiveFocus());
+
+        // The reading line's mark is at both edges, and the words start at the
+        // left; mirrored, they don't.
+        auto words = [&](int from, int to) {
+            int bright = 0;
+            for (int y = 0; y < 500; ++y)
+                for (int x = from; x < to; ++x)
+                    bright += qGray(output.frame.pixel(x, y)) > 200 && qBlue(output.frame.pixel(x, y)) > 200;
+            return bright;
+        };
+        QTRY_VERIFY(words(0, 512) > 1000);
+        QCOMPARE(words(700, 1024), 0);
+        app.settings.set("mirrorHorizontal", true);
+        QTRY_VERIFY(words(512, 1024) > 1000);
+        QCOMPARE(words(0, 324), 0);
+        app.settings.set("mirrorHorizontal", false);
+
+        // Standing still takes no frames, and moving takes one after another.
+        QTest::qWait(300);
+        const int still = output.frames;
+        QTest::qWait(300);
+        QCOMPARE(output.frames, still);
+        QTest::keyClick(desk.window, Qt::Key_Space);
+        QVERIFY(app.prompter.playing());
+        // The time and progress alone would change ten times a second.
+        QTest::qWait(1000);
+        QVERIFY2(output.frames > still + 20, qPrintable(QString::number(output.frames - still)));
+        QCOMPARE(output.early, 0);
+
+        // Unplugged, it waits, and carries on there when it is back.
+        output.plug(false);
+        QVERIFY(!app.prompter.playing());
+        QCOMPARE(output.on, "");
+        QCOMPARE(app.prompter.stage(), QSizeF(1024, 600));
+        const int before = output.frames;
+        output.plug(true);
+        QTRY_VERIFY(output.frames > before);
+        QCOMPARE(output.on, "DVI-I-1");
+
+        QTest::keyClick(desk.window, Qt::Key_Escape);
+        QVERIFY(!app.prompter.shown());
+        QCOMPARE(output.on, "");
+    }
+
+    void theScriptStaysOnTheDisplayWithoutTheEditor() {
+        auto owned = std::make_unique<FakeOutput>();
+        FakeOutput &output = *owned;
+        Desk desk({{"A.md", "a"}}, std::move(owned));
+        QVERIFY(desk.ready());
+        desk.app->prompter.setShown(true);
+        QTRY_VERIFY(output.frames > 0);
+        desk.window->close();
+        QVERIFY(!desk.window->isVisible());
+        // Quitting would end this with a 0.
+        QEventLoop running;
+        QTimer::singleShot(300, &running, [&] { running.exit(1); });
+        QCOMPARE(running.exec(), 1);
+        QCOMPARE(output.on, "DVI-I-1");
+        desk.app->prompter.setShown(false);
+        QVERIFY(desk.window->isVisible());
+    }
+
+    void aDisplayThatCannotBeDrawnOnIsReported() {
+        auto owned = std::make_unique<FakeOutput>();
+        FakeOutput &output = *owned;
+        Desk desk({{"A.md", "a"}}, std::move(owned));
+        QVERIFY(desk.ready());
+        QStringList notices;
+        connect(desk.app.get(), &App::notice, this, [&](const QString &message) { notices << message; });
+        output.problem = "another program is using it";
+        desk.app->prompter.setShown(true);
+        QTRY_COMPARE(notices, QStringList{"Couldn't show the script on Elgato Prom.: another program is using it"});
+        QVERIFY(!desk.app->prompter.shown());
+
+        // Asking again tries again, and it can also go wrong later.
+        output.problem.clear();
+        desk.app->prompter.setShown(true);
+        QTRY_VERIFY(output.frames > 0);
+        emit output.failed("No such device");
+        QTRY_COMPARE(notices.size(), 2);
+        QVERIFY(!desk.app->prompter.shown());
+        QCOMPARE(output.on, "");
+    }
 
     void theCommandLineIsUnderstood() {
         const auto read = [](QStringList words) { return Cli::read(QStringList{"teleprompter"} + words); };

@@ -9,7 +9,10 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 DBus Test)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml OpenGL Quick QuickControls2 DBus Test)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(DRM REQUIRED IMPORTED_TARGET libdrm)
+pkg_check_modules(UDEV REQUIRED IMPORTED_TARGET libudev)
 
 # Everything but main.cpp, shared by the app and the tests, so each source
 # compiles once and a new file in src/ needs no line here.
@@ -18,7 +21,8 @@ list(REMOVE_ITEM teleprompter_sources ${CMAKE_SOURCE_DIR}/src/main.cpp)
 add_library(teleprompter_core STATIC ${teleprompter_sources})
 target_include_directories(teleprompter_core PUBLIC src)
 target_link_libraries(teleprompter_core PUBLIC
-  Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus)
+  Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::OpenGL Qt6::Quick Qt6::QuickControls2 Qt6::DBus
+  PkgConfig::DRM PkgConfig::UDEV)
 target_compile_options(teleprompter_core PUBLIC -Wall -Wextra)
 
 add_executable(teleprompter src/main.cpp src/resources.qrc)
@@ -37,4 +41,6 @@ include(GNUInstallDirs)
 install(TARGETS teleprompter RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES share/teleprompter.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES share/teleprompter.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+# Not in place, as it names the user it is for; the README says how to use it.
+install(FILES share/72-teleprompter.rules DESTINATION ${CMAKE_INSTALL_DATADIR}/teleprompter)
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/teleprompter)

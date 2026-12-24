@@ -21,6 +21,7 @@
 
 #include "app.h"
 #include "cli.h"
+#include "drmoutput.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -113,7 +114,8 @@ int main(int argc, char *argv[]) {
     }
 
     Theme theme;
-    App teleprompter(places);
+    // Screenshots stay off the prompter, which may be in use.
+    App teleprompter(places, nullptr, look ? nullptr : std::make_unique<DrmOutput>());
 
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);

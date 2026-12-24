@@ -1,4 +1,5 @@
 import QtQuick
+import Teleprompter
 
 // The script on the prompter's monitor, filling it. It is up while the script
 // should be shown and the monitor is there, and comes back by itself when a
@@ -26,6 +27,19 @@ Window {
     }
     // Closed by the desktop, such as with Super+W, is taken off the prompter.
     onClosing: prompter.shown = false
+
+    // The same on a display the desktop doesn't use, which has no windows.
+    DirectView {
+        objectName: "directView"
+        output: outputObject
+        display: view.wanted ? screens.direct : ""
+        stage: PromptStage { mirrored: true }
+        onFailed: why => {
+            prompter.shown = false
+            app.notice(qsTr("Couldn't show the script on %1: %2").arg(screens.label).arg(why))
+        }
+    }
+    readonly property var outputObject: output
 
     PromptKeys {}
     Shortcut { sequences: ["Escape", "F5"]; autoRepeat: false; onActivated: prompter.shown = false }
