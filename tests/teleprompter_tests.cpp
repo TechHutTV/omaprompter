@@ -886,6 +886,9 @@ private slots:
 
         QCOMPARE(Screens::suggest({desk, plain, prompter}, "DP-3"), 2);
         QCOMPARE(Screens::suggest({desk, plain}, "DP-3"), 1);
+        // As the Elgato Prompter describes itself.
+        const Screens::Monitor elgato{"IDI", "Elgato Prom.", "", "DVI-I-1", {1024, 600}};
+        QCOMPARE(Screens::suggest({desk, plain, elgato}, "DP-3"), 2);
         // A virtual monitor that feeds a prompter has a name and nothing else.
         const Screens::Monitor virtualOne{"", "", "", "PROMPTER", {1024, 600}};
         QCOMPARE(Screens::suggest({desk, plain, virtualOne}, "DP-3"), 2);
