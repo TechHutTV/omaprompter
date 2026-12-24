@@ -104,7 +104,7 @@ int main(int argc, char *argv[]) {
     if (pipe2(terminationPipe, O_NONBLOCK | O_CLOEXEC) != 0)
         return 1;
     QSocketNotifier termination(terminationPipe[0], QSocketNotifier::Read);
-    QObject::connect(&termination, &QSocketNotifier::activated, &teleprompter, &App::quit);
+    QObject::connect(&termination, &QSocketNotifier::activated, &app, [] { QCoreApplication::exit(0); });
     std::signal(SIGTERM, requestTermination);
     std::signal(SIGINT, requestTermination);
     std::signal(SIGHUP, requestTermination);

@@ -108,6 +108,42 @@ QString manyLines(int count) {
     return lines.join('\n');
 }
 
+// The app with its window up, over a library of its own.
+struct Desk {
+    QTemporaryDir dir;
+    Translator translator{dir.path() + "/language"};
+    Theme theme{dir.path()};
+    std::unique_ptr<App> app;
+    QQmlApplicationEngine engine;
+    QQuickWindow *window = nullptr;
+
+    explicit Desk(const QMap<QString, QByteArray> &files) {
+        QDir(dir.path()).mkpath("scripts");
+        for (auto it = files.begin(); it != files.end(); ++it)
+            write(script(it.key()), it.value());
+        app = std::make_unique<App>(App::Places{dir.filePath("settings.json"), dir.filePath("scripts")},
+                                    std::make_unique<FakePicker>());
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        app->expose(engine.rootContext());
+        engine.load(QUrl("qrc:/Main.qml"));
+        app->begin();
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+    }
+    bool ready() {
+        if (!window || !QTest::qWaitForWindowExposed(window))
+            return false;
+        window->requestActivate();
+        return QTest::qWaitForWindowActive(window);
+    }
+    QString script(const QString &file) const { return dir.filePath("scripts/" + file); }
+    QStringList files() const { return QDir(dir.filePath("scripts")).entryList(QDir::Files); }
+    void type(const QByteArray &text) {
+        for (const char c : text)
+            QTest::keyClick(window, c);
+    }
+};
+
 QJsonObject readCatalog(const QString &path) {
     QFile file(path);
     return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
@@ -678,6 +714,91 @@ private slots:
         QVERIFY(!library.trash("missing.md"));
         QVERIFY(!library.trash("../data"));
         QCOMPARE(failed.size(), 1);
+    }
+
+    // The editor's window
+
+    void aTitleNamesTheScriptItWasTypedFor() {
+        Desk desk({{"A.md", "aaa"}, {"B.md", "bbb"}});
+        QVERIFY(desk.ready());
+        QSignalSpy notices(desk.app.get(), &App::notice);
+        auto *title = item(desk.window->contentItem(), "titleField");
+        // Looking at the title and opening another script renames neither.
+        QTest::keyClick(desk.window, Qt::Key_F2);
+        QVERIFY(title->hasActiveFocus());
+        QVERIFY(desk.app->library.open("B.md"));
+        QCOMPARE(title->property("text").toString(), QString("B"));
+        QTest::keyClick(desk.window, Qt::Key_F2);
+        QTest::keyClick(desk.window, Qt::Key_N, Qt::ControlModifier);
+        QCOMPARE(desk.files(), (QStringList{"A.md", "B.md"}));
+        QCOMPARE(title->property("text").toString(), QString());
+
+        // A title typed for one names that one, not the one opened next.
+        QVERIFY(desk.app->library.open("A.md"));
+        QTest::keyClick(desk.window, Qt::Key_F2);
+        desk.type("New");
+        QVERIFY(desk.app->library.open("B.md"));
+        QCOMPARE(desk.files(), (QStringList{"B.md", "New.md"}));
+        QCOMPARE(contents(desk.script("New.md")), QByteArray("aaa"));
+        QCOMPARE(desk.app->library.file(), QString("B.md"));
+        QCOMPARE(title->property("text").toString(), QString("B"));
+
+        // Escape gives up on it.
+        QTest::keyClick(desk.window, Qt::Key_F2);
+        desk.type("Never mind");
+        QTest::keyClick(desk.window, Qt::Key_Escape);
+        QCOMPARE(title->property("text").toString(), QString("B"));
+        QCOMPARE(desk.files(), (QStringList{"B.md", "New.md"}));
+        QCOMPARE(notices.size(), 0);
+    }
+
+    void aTitleBeingTypedOutlastsTheFirstSave() {
+        Desk desk({});
+        QVERIFY(desk.ready());
+        desk.type("hello");
+        QTest::keyClick(desk.window, Qt::Key_F2);
+        desk.type("My ta");
+        QTRY_COMPARE(desk.app->library.file(), QString("Untitled.md"));
+        desk.type("lk");
+        QTest::keyClick(desk.window, Qt::Key_Return);
+        QCOMPARE(desk.files(), QStringList{"My talk.md"});
+        QCOMPARE(item(desk.window->contentItem(), "titleField")->property("text").toString(), QString("My talk"));
+    }
+
+    void openingAScriptDoesNotChangeIt() {
+        const QMap<QString, QByteArray> files{{"cr.md", "one\rtwo\n"},
+                                              {"crlf.md", "a\r\nb\nc"},
+                                              {"mark.md", "\xef\xbb\xbfmarked"},
+                                              {"paragraph.md", "a\xe2\x80\xa9" "b"},
+                                              {"separator.md", "a\xe2\x80\xa8" "b\xc2\xa0" "c"}};
+        Desk desk(files);
+        QVERIFY(desk.ready());
+        for (auto it = files.begin(); it != files.end(); ++it) {
+            QVERIFY(desk.app->library.open(it.key()));
+            QVERIFY2(desk.app->library.saved(), qPrintable(it.key()));
+            QVERIFY(desk.app->library.flush());
+            QCOMPARE(contents(desk.script(it.key())), it.value());
+        }
+    }
+
+    void quittingWaitsForTextThatCannotBeSaved() {
+        Desk desk({{"A.md", "aaa"}});
+        QVERIFY(desk.ready());
+        QSignalSpy notices(desk.app.get(), &App::notice);
+        desk.app->library.edit("precious");
+        const QString folder = desk.dir.filePath("scripts");
+        QVERIFY(QFile::setPermissions(folder, QFile::ReadOwner | QFile::ExeOwner));
+        const auto restore = qScopeGuard(
+            [&] { QFile::setPermissions(folder, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner); });
+        desk.window->close();
+        QVERIFY(desk.window->isVisible());
+        QVERIFY(notices.last().first().toString().contains("Quit again"));
+        QVERIFY(notices.last().first().toString().contains("A.md"));
+        QCOMPARE(desk.app->library.text(), QString("precious"));
+        // Once there is room again it is saved like any other.
+        QVERIFY(QFile::setPermissions(folder, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        QVERIFY(desk.app->library.flush());
+        QCOMPARE(contents(desk.script("A.md")), QByteArray("precious"));
     }
 
     // Monitors

@@ -32,6 +32,15 @@ QString cleanTitle(QString title) {
     return title.trimmed();
 }
 
+// The text with the line breaks the editor keeps. It would turn the others into
+// these by itself, and opening a script would then count as changing it.
+QString plainLines(QString text) {
+    text.replace("\r\n", "\n");
+    text.replace('\r', '\n');
+    text.replace(QChar::ParagraphSeparator, '\n');
+    return text;
+}
+
 } // namespace
 
 Library::Library(const QString &folder, QObject *parent)
@@ -155,8 +164,7 @@ void Library::followDisk() {
         return;
     m_disk = bytes;
     m_windowsLines = text.contains("\r\n");
-    text.replace("\r\n", "\n");
-    m_text = m_savedText = text;
+    m_text = m_savedText = plainLines(text);
     emit textChanged();
     emit changedOnDisk();
 }
@@ -166,9 +174,7 @@ void Library::setOpen(const QString &file, const QString &text, const QByteArray
     m_file = file;
     m_disk = bytes;
     m_windowsLines = text.contains("\r\n");
-    m_text = text;
-    m_text.replace("\r\n", "\n");
-    m_savedText = m_text;
+    m_text = m_savedText = plainLines(text);
     refresh();
     // Announced first, so the prompter starts the script from its top rather
     // than taking it for an edit of the one before.
@@ -256,6 +262,7 @@ bool Library::flush() {
 }
 
 void Library::create() {
+    emit leaving();
     if (!flush())
         return;
     setOpen({}, {}, {});
@@ -264,6 +271,7 @@ void Library::create() {
 bool Library::open(const QString &file) {
     if (file == m_file && !file.isEmpty())
         return true;
+    emit leaving();
     if (!flush())
         return false;
     QString text;
@@ -278,13 +286,14 @@ bool Library::import(const QUrl &url) {
     const QFileInfo source(url.toLocalFile());
     if (source.dir().canonicalPath() == QDir(m_folder).canonicalPath() && isScript(source.fileName()))
         return open(source.fileName());
+    emit leaving();
     if (!flush())
         return false;
     QString text;
     QByteArray bytes;
     if (!read(source.filePath(), &text, &bytes))
         return false;
-    text.replace("\r\n", "\n");
+    text = plainLines(text);
     const QString title = cleanTitle(source.completeBaseName());
     const QString suffix = source.suffix().toLower() == "txt" ? ".txt" : ".md";
     const QString wanted = (title.isEmpty() ? tr("Untitled") : title) + suffix;

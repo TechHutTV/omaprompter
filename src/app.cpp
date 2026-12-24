@@ -55,5 +55,15 @@ void App::save() {
 }
 
 void App::quit() {
+    emit library.leaving();
+    QString why;
+    const auto told = connect(&library, &Library::failed, this, [&why](const QString &message) { why = message; });
+    const bool saved = library.flush();
+    disconnect(told);
+    if (!saved && m_unsaved != library.text()) {
+        m_unsaved = library.text();
+        emit notice(tr("%1. Quit again to leave without saving.").arg(why));
+        return;
+    }
     QCoreApplication::exit(0);
 }
