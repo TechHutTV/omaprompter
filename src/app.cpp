@@ -1,0 +1,59 @@
+#include "app.h"
+
+#include <QCoreApplication>
+#include <QQmlContext>
+#include <QtQml>
+
+#include "portalfilepicker.h"
+#include "prompttext.h"
+
+App::App(const Places &places, std::unique_ptr<FilePicker> given, QObject *parent)
+    : QObject(parent), settings(places.settings), library(places.library), prompter(&settings), screens(&settings),
+      control(&prompter, &library, &settings, &screens),
+      picker(given ? std::move(given) : std::make_unique<PortalFilePicker>()) {
+    connect(&library, &Library::opened, this, [this] { prompter.load(library.text()); });
+    connect(&library, &Library::textChanged, this, [this] { prompter.setText(library.text()); });
+    connect(&library, &Library::fileChanged, this, [this] {
+        if (!library.file().isEmpty())
+            settings.set("lastScript", library.file());
+    });
+
+    connect(&screens, &Screens::changed, this, [this] {
+        prompter.setStage(screens.size());
+        // Unplugged in the middle of a take: wait at the words it was at.
+        if (!screens.connected())
+            prompter.pause();
+    });
+    prompter.setStage(screens.size());
+    connect(&prompter, &Prompter::shownChanged, this, [this] { keepAwake.setActive(prompter.shown()); });
+
+    connect(picker.get(), &FilePicker::openSelected, &library, &Library::import);
+    connect(picker.get(), &FilePicker::failed, this, &App::notice);
+    connect(&library, &Library::failed, this, &App::notice);
+    connect(&settings, &Settings::failed, this, &App::notice);
+    connect(&keepAwake, &KeepAwake::failed, this, &App::notice);
+}
+
+void App::expose(QQmlContext *context) {
+    qmlRegisterType<PromptText>("Teleprompter", 1, 0, "PromptText");
+    context->setContextProperty("app", this);
+    context->setContextProperty("settings", &settings);
+    context->setContextProperty("library", &library);
+    context->setContextProperty("prompter", &prompter);
+    context->setContextProperty("screens", &screens);
+    context->setContextProperty("picker", picker.get());
+    context->setContextProperty("control", &control);
+}
+
+void App::begin() {
+    library.begin(settings.value("lastScript").toString());
+}
+
+void App::save() {
+    library.flush();
+    settings.flush();
+}
+
+void App::quit() {
+    QCoreApplication::exit(0);
+}

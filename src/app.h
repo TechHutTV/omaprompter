@@ -1,0 +1,47 @@
+#pragma once
+
+#include <QObject>
+#include <memory>
+
+#include "control.h"
+#include "filepicker.h"
+#include "keepawake.h"
+#include "library.h"
+#include "prompter.h"
+#include "screens.h"
+#include "settings.h"
+
+class QQmlContext;
+
+// The parts of the app and how they follow each other. The tests build the
+// same one, over a folder of their own.
+class App : public QObject {
+    Q_OBJECT
+
+public:
+    struct Places {
+        QString settings, library;
+    };
+    explicit App(const Places &places = {}, std::unique_ptr<FilePicker> picker = nullptr, QObject *parent = nullptr);
+
+    // Hands everything to the window.
+    void expose(QQmlContext *context);
+    // Opens the last script; once the window is there to hear about problems.
+    void begin();
+    void save();
+    // Leaves for good, saving on the way. Qt's own quit asks every window to
+    // close first, and the editor only hides while the script is up.
+    Q_INVOKABLE void quit();
+
+    Settings settings;
+    Library library;
+    Prompter prompter;
+    Screens screens;
+    KeepAwake keepAwake;
+    Control control;
+    std::unique_ptr<FilePicker> picker;
+
+signals:
+    // Something the user should know, in their language.
+    void notice(const QString &message);
+};

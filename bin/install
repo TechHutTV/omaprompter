@@ -1,0 +1,7 @@
+#!/bin/bash
+set -euo pipefail
+
+# Builds this checkout as a package and installs it; pacman asks for your password.
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root/pkgbuild"
+makepkg -fsi "$@"

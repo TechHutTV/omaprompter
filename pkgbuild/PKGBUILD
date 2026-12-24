@@ -1,0 +1,26 @@
+# Builds this checkout, for development and for bin/install.
+pkgname=teleprompter
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Read your script while looking at the camera'
+arch=('x86_64' 'aarch64')
+license=('MIT')
+depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland')
+makedepends=('cmake')
+checkdepends=('ttf-liberation')
+optdepends=('xdg-desktop-portal: choosing a file to open')
+source=()
+sha256sums=()
+
+build() {
+  cmake -S "$startdir/.." -B "$srcdir/build" -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build "$srcdir/build"
+}
+
+check() {
+  ctest --test-dir "$srcdir/build" --output-on-failure --no-tests=error
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+}

@@ -1,0 +1,18 @@
+<RCC>
+    <qresource prefix="/">
+        <file>Main.qml</file>
+        <file>ActionButton.qml</file>
+        <file>ChoiceBox.qml</file>
+        <file>LookPanel.qml</file>
+        <file>PromptKeys.qml</file>
+        <file>PromptStage.qml</file>
+        <file>PrompterWindow.qml</file>
+        <file>ScriptList.qml</file>
+        <file>SettingColor.qml</file>
+        <file>SettingSlider.qml</file>
+        <file>SettingSwitch.qml</file>
+        <file alias="teleprompter.svg">../share/teleprompter.svg</file>
+        <file>i18n/en.json</file>
+        <file>i18n/da.json</file>
+    </qresource>
+</RCC>

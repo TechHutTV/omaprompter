@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Teleprompter
+Name[da]=Teleprompter
+Comment=Read your script while looking at the camera
+Comment[da]=Læs dit manuskript, mens du ser ind i kameraet
+Exec=teleprompter %f
+Icon=teleprompter
+Terminal=false
+Categories=AudioVideo;
+Keywords=script;prompter;autocue;video;speech;
+StartupWMClass=teleprompter

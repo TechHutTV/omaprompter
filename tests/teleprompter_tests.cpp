@@ -1,0 +1,1101 @@
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLocalServer>
+#include <QLocalSocket>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickItem>
+#include <QQuickStyle>
+#include <QQuickTextDocument>
+#include <QQuickWindow>
+#include <QRegularExpression>
+#include <QScopeGuard>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTextDocument>
+#include <QtTest>
+
+#include "app.h"
+#include "cli.h"
+#include "prompttext.h"
+#include "script.h"
+#include "theme.h"
+#include "translator.h"
+
+namespace {
+
+bool write(const QString &path, const QByteArray &contents) {
+    QFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(contents) == contents.size();
+}
+
+int lines(const QString &path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll().count('\n') : 0;
+}
+
+// The window's item with this objectName. What a Repeater, ListView or Loader
+// makes isn't a QObject child of the window, so findChild never finds it; walk
+// the items instead. Popups aren't items: find those with findChild.
+QQuickItem *item(QQuickItem *from, const QString &name) {
+    for (auto *child : from->childItems()) {
+        if (child->objectName() == name)
+            return child;
+        if (auto *found = item(child, name))
+            return found;
+    }
+    return nullptr;
+}
+
+// A hyprctl that answers with response.json beside it and counts its calls.
+QString fakeHyprctl(const QString &directory) {
+    const QString command = directory + "/hyprctl";
+    write(command, "#!/bin/bash\necho >> '" + directory.toUtf8() + "/calls'\ncat '" + directory.toUtf8()
+                       + "/response.json'\n");
+    QFile::setPermissions(command, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    return command;
+}
+
+QByteArray contents(const QString &path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+// Stands in for the desktop's file dialog.
+class FakePicker : public FilePicker {
+public:
+    void openScript() override { ++asked; }
+    int asked = 0;
+};
+
+// A prompter on a 1000 × 1000 stage whose clock only moves when told to.
+struct Reading {
+    QTemporaryDir dir;
+    Settings settings{dir.filePath("settings.json")};
+    Prompter prompter{&settings};
+    qint64 now = 0;
+
+    explicit Reading(const QString &text) {
+        prompter.setClock([this] { return now; });
+        settings.set("countdown", 0);
+        prompter.setStage({1000, 1000});
+        prompter.load(text);
+    }
+    void wait(qint64 ms) {
+        now += ms;
+        prompter.tick();
+    }
+    // The words on the reading line, once a jump has settled.
+    QString line() {
+        wait(1000);
+        const auto &layout = prompter.layout();
+        const auto &line = layout.lines()[layout.lineAt(prompter.offset() + .5)];
+        if (line.index < 0)
+            return {};
+        const auto *text = layout.textLayout(line.block);
+        const auto range = text->lineAt(line.index);
+        return text->text().mid(range.textStart(), range.textLength()).trimmed();
+    }
+};
+
+QString manyLines(int count) {
+    QStringList lines;
+    for (int i = 1; i <= count; ++i)
+        lines << QString("line %1").arg(i);
+    return lines.join('\n');
+}
+
+QJsonObject readCatalog(const QString &path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
+}
+
+// The placeholders in a text, sorted: %1 to %99, and the count (%n, %Ln).
+QStringList placeholders(const QString &text) {
+    static const QRegularExpression placeholder("%L?(?:[1-9][0-9]?|n)");
+    QStringList found;
+    for (auto it = placeholder.globalMatch(text); it.hasNext();)
+        found << it.next().captured();
+    found.sort();
+    return found;
+}
+
+// Every text the sources hand to qsTr() or tr(), and whether a call passes it
+// a count. It walks the code a token at a time, so a string never hides a
+// comment or the other way round, C++'s adjacent literals join, and QML's
+// single quotes count. A text that isn't a literal can't be in a catalog.
+QMap<QString, bool> translatables(const QString &folder, QStringList *problems) {
+    QMap<QString, bool> found;
+    for (const QFileInfo &info : QDir(folder).entryInfoList({"*.qml", "*.js", "*.cpp", "*.h"}, QDir::Files)) {
+        QFile file(info.filePath());
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        const QString code = QString::fromUtf8(file.readAll());
+        qsizetype i = 0;
+        auto literal = [&](QString *text) {
+            const QChar quote = code[i++];
+            for (; i < code.size() && code[i] != quote; ++i) {
+                if (code[i] == '\\' && i + 1 < code.size()) {
+                    const QChar escaped = code[++i];
+                    const int digits = escaped == 'u' ? 4 : escaped == 'x' ? 2 : 0;
+                    bool hex = false;
+                    const ushort unit = code.mid(i + 1, digits).toUShort(&hex, 16);
+                    if (digits && hex) {
+                        *text += QChar(unit);
+                        i += digits;
+                    } else {
+                        *text += escaped == 'n' ? QChar('\n') : escaped == 't' ? QChar('\t') : escaped;
+                    }
+                } else {
+                    *text += code[i];
+                }
+            }
+            ++i;
+        };
+        auto skipSpace = [&] {
+            while (i < code.size() && code[i].isSpace())
+                ++i;
+        };
+        while (i < code.size()) {
+            const QChar c = code[i];
+            if (code.mid(i, 2) == "//") {
+                i = code.indexOf('\n', i);
+                if (i < 0)
+                    break;
+            } else if (code.mid(i, 2) == "/*") {
+                i = code.indexOf("*/", i + 2);
+                if (i < 0)
+                    break;
+                i += 2;
+            } else if (c == '"' || c == '\'') {
+                QString skipped;
+                literal(&skipped);
+            } else if (c.isLetter() || c == '_') {
+                const qsizetype start = i;
+                while (i < code.size() && (code[i].isLetterOrNumber() || code[i] == '_'))
+                    ++i;
+                const QString word = code.mid(start, i - start);
+                skipSpace();
+                if ((word != "qsTr" && word != "tr") || i >= code.size() || code[i] != '(')
+                    continue;
+                ++i;
+                skipSpace();
+                if (i >= code.size() || (code[i] != '"' && code[i] != '\'')) {
+                    *problems << info.fileName() + ": not a literal: " + code.mid(start, 40);
+                    continue;
+                }
+                QString text;
+                do {
+                    literal(&text);
+                    skipSpace();
+                } while (i < code.size() && code[i] == '"');
+                // The arguments after the text, to the call's closing parenthesis.
+                int depth = 0, commas = 0;
+                while (i < code.size()) {
+                    const QChar d = code[i];
+                    if (d == '"' || d == '\'') {
+                        QString skipped;
+                        literal(&skipped);
+                        continue;
+                    }
+                    if (d == '(' || d == '[' || d == '{')
+                        ++depth;
+                    else if ((d == ')' || d == ']' || d == '}') && depth-- == 0)
+                        break;
+                    else if (d == ',' && depth == 0)
+                        ++commas;
+                    ++i;
+                }
+                found[text] = found.value(text) || commas >= 2;
+            } else {
+                ++i;
+            }
+        }
+    }
+    return found;
+}
+
+} // namespace
+
+class TeleprompterTests : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase() { QQuickStyle::setStyle("Material"); }
+
+    // Scripts
+
+    void scriptsSayWhatIsSpoken() {
+        const auto blocks = Script::parse("# Intro\n\nHello there [smile] friend\n- one more\n---\n[wait]");
+        QCOMPARE(blocks.size(), 6);
+        QCOMPARE(blocks[0].kind, ScriptBlock::Section);
+        QCOMPARE(blocks[0].text, QString("Intro"));
+        QCOMPARE(blocks[0].words, 0);
+        QCOMPARE(blocks[1].kind, ScriptBlock::Blank);
+        QCOMPARE(blocks[2].text, QString("Hello there [smile] friend"));
+        QCOMPARE(blocks[2].words, 3);
+        QCOMPARE(blocks[2].spans, (QList<ScriptBlock::Span>{{12, 7, ScriptBlock::Cue}}));
+        QCOMPARE(blocks[3].text, QString::fromUtf8("• one more"));
+        QCOMPARE(blocks[3].words, 2);
+        QCOMPARE(blocks[4].kind, ScriptBlock::Blank);
+        QCOMPARE(blocks[5].words, 0);
+    }
+
+    void scriptsDrawEmphasisInsteadOfSpellingIt() {
+        const auto shown = [](const QString &text) { return Script::parse(text).value(0).text; };
+        QCOMPARE(shown("a **very** *good* day"), QString("a very good day"));
+        QCOMPARE(shown("_so_ __much__"), QString("so much"));
+        QCOMPARE(shown("***both***"), QString("both"));
+        // What only looks like emphasis is left alone.
+        QCOMPARE(shown("2 * 3 * 4"), QString("2 * 3 * 4"));
+        QCOMPARE(shown("snake_case_name"), QString("snake_case_name"));
+        QCOMPARE(shown("a * star"), QString("a * star"));
+        QCOMPARE(shown("**open"), QString("**open"));
+        QCOMPARE(shown("\\[not a cue\\]"), QString("[not a cue]"));
+        QCOMPARE(shown("[never closed"), QString("[never closed"));
+        QCOMPARE(shown("see [the site](https://example.com) now"), QString("see the site now"));
+        QCOMPARE(Script::parse("see [the site](https://example.com) now")[0].words, 4);
+        QCOMPARE(shown("#hashtag"), QString("#hashtag"));
+    }
+
+    void scriptsKnowWhereEachLetterCameFrom() {
+        // Every shown letter, bar the bullet, is the one in the script it names.
+        const QString text = "# A *title*\n- some **bold** [cue] \\* text\nplain";
+        for (const auto &block : Script::parse(text)) {
+            QCOMPARE(block.source.size(), block.text.size());
+            for (int i = 0; i < block.text.size(); ++i)
+                if (block.text[i] != QChar(0x2022))
+                    QCOMPARE(text[block.source[i]], block.text[i]);
+        }
+    }
+
+    void wordsAreCountedInAnyScript() {
+        QCOMPARE(Script::countWords(""), 0);
+        QCOMPARE(Script::countWords("don't stop - well-known 3.5"), 4);
+        QCOMPARE(Script::countWords(QString::fromUtf8("你好世界")), 4);
+        QCOMPARE(Script::countWords(QString::fromUtf8("مرحبا بالعالم")), 2);
+    }
+
+    // Layout
+
+    void layoutCoversTheScriptWithoutGaps() {
+        PromptLayout layout;
+        PromptLayout::Style style;
+        style.pixelSize = 60;
+        style.width = 500;
+        layout.setStyle(style);
+        const QString text = "# One\n\n" + QString("several words that have to wrap ").repeated(12) + "\n\n# Two\nend";
+        layout.setScript(text);
+        QVERIFY(layout.lines().size() > 8);
+        double y = 0;
+        int from = 0;
+        for (const auto &line : layout.lines()) {
+            QCOMPARE(line.from, from);
+            QVERIFY(line.to > line.from);
+            QVERIFY(qAbs(line.y - y) < .001);
+            from = line.to;
+            y += line.advance;
+        }
+        QCOMPARE(from, int(text.size()));
+        QVERIFY(qAbs(layout.height() - y) < .001);
+        // A place in the one is the same place in the other.
+        for (double at = 0; at < layout.height(); at += 7.3)
+            QVERIFY(qAbs(layout.yAt(layout.sourceAt(at)) - at) < .01);
+        QCOMPARE(layout.sections().size(), 2);
+        QCOMPARE(layout.sections()[1].title, QString("Two"));
+    }
+
+    void layoutKeepsWhatWasNotEdited() {
+        PromptLayout layout;
+        layout.setScript("one\n\ntwo\n\nthree");
+        const auto *first = layout.textLayout(0), *last = layout.textLayout(4);
+        layout.setScript("one\n\ntwo and more\n\nadded\n\nthree");
+        QCOMPARE(layout.textLayout(0), first);
+        QCOMPARE(layout.textLayout(6), last);
+        layout.setScript("three");
+        QCOMPARE(layout.textLayout(0), last);
+        layout.setScript("");
+        QCOMPARE(layout.lines().size(), 0);
+        QCOMPARE(layout.height(), 0.0);
+        QCOMPARE(layout.yAt(5), 0.0);
+        QCOMPARE(layout.sourceAt(5), 0.0);
+    }
+
+    // Scrolling
+
+    void readsTheScriptInItsReadingTime() {
+        Reading r(manyLines(35)); // 70 words
+        r.settings.set("speed", 140);
+        QCOMPARE(r.prompter.words(), 70);
+        QCOMPARE(r.prompter.seconds(), 30.0);
+        r.prompter.play();
+        QVERIFY(r.prompter.playing());
+        r.wait(15000);
+        QVERIFY(qAbs(r.prompter.progress() - .5) < .001);
+        QVERIFY(qAbs(r.prompter.secondsLeft() - 15) < .1);
+        // Twice as fast from here on, without a jump.
+        const double before = r.prompter.offset();
+        r.settings.set("speed", 280);
+        QCOMPARE(r.prompter.offset(), before);
+        r.wait(7400);
+        QVERIFY(r.prompter.playing());
+        r.wait(200);
+        QVERIFY(!r.prompter.playing());
+        QCOMPARE(r.prompter.progress(), 1.0);
+        // Playing again after the end starts over.
+        r.prompter.play();
+        QCOMPARE(r.prompter.progress(), 0.0);
+    }
+
+    void pausingHoldsThePlace() {
+        Reading r(manyLines(35));
+        r.prompter.toggle();
+        r.wait(5000);
+        r.prompter.toggle();
+        const double place = r.prompter.offset();
+        QVERIFY(place > 0);
+        r.wait(60000);
+        QCOMPARE(r.prompter.offset(), place);
+        QVERIFY(!r.prompter.moving());
+    }
+
+    void jumpsAreEasedAndLandExactly() {
+        Reading r(manyLines(35));
+        r.prompter.nudge(4);
+        QVERIFY(r.prompter.moving());
+        QCOMPARE(r.prompter.offset(), 0.0);
+        r.now += 100;
+        const double partWay = r.prompter.offset();
+        QVERIFY(partWay > 0 && partWay < 4 * r.prompter.lineHeight());
+        r.now += 200;
+        QVERIFY(!r.prompter.moving());
+        QVERIFY(qAbs(r.prompter.offset() - 4 * r.prompter.lineHeight()) < .001);
+        r.prompter.nudge(-100);
+        r.wait(1000);
+        QCOMPARE(r.prompter.offset(), 0.0);
+    }
+
+    void scrollingByHandKeepsPlayingAndCanBeUndone() {
+        Reading r(manyLines(35));
+        r.prompter.play();
+        r.wait(6000);
+        const QString before = r.line();
+        r.prompter.nudge(3);
+        r.wait(200);
+        r.prompter.nudge(3); // the same turn of the wheel
+        QVERIFY(r.prompter.playing());
+        r.prompter.pause();
+        QVERIFY(r.line() != before);
+        QVERIFY(r.prompter.canReturn());
+        r.prompter.goBack();
+        QCOMPARE(r.line(), before);
+        // And forward again, to compare the two.
+        r.prompter.goBack();
+        QVERIFY(r.line() != before);
+    }
+
+    void sectionsAreStops() {
+        Reading r("Before\n# One\na\nb\nc\n# Two\nd\ne\n# Three\nf");
+        QCOMPARE(r.prompter.sections(), (QVariantList{"One", "Two", "Three"}));
+        QCOMPARE(r.prompter.section(), -1);
+        r.prompter.next();
+        QCOMPARE(r.line(), QString("One"));
+        QCOMPARE(r.prompter.section(), 0);
+        r.prompter.next();
+        QCOMPARE(r.line(), QString("Two"));
+        // A little into a section, back goes to its start, then to the one before.
+        r.prompter.nudge(2.5);
+        r.wait(1000);
+        r.prompter.previous();
+        QCOMPARE(r.line(), QString("Two"));
+        r.prompter.previous();
+        QCOMPARE(r.line(), QString("One"));
+        r.prompter.previous();
+        QCOMPARE(r.line(), QString("Before"));
+        r.prompter.goToSection(2);
+        QCOMPARE(r.line(), QString("Three"));
+        r.prompter.next(); // nowhere further
+        QCOMPARE(r.line(), QString("Three"));
+        r.prompter.goToSection(9);
+        QCOMPARE(r.line(), QString("Three"));
+    }
+
+    void paragraphsAreStopsWithoutSections() {
+        Reading r("first\nstill first\n\nsecond\n\n\nthird");
+        r.prompter.next();
+        QCOMPARE(r.line(), QString("second"));
+        r.prompter.next();
+        QCOMPARE(r.line(), QString("third"));
+        r.prompter.previous();
+        QCOMPARE(r.line(), QString("second"));
+    }
+
+    void editsKeepThePlace() {
+        const QString text = manyLines(40);
+        Reading r(text);
+        r.prompter.goToSource(int(text.indexOf("line 20")));
+        QCOMPARE(r.line(), QString("line 20"));
+        // Above, below, and the look: the same words stay on the line.
+        r.prompter.setText("an extra line\nand another\n" + text);
+        QCOMPARE(r.line(), QString("line 20"));
+        r.prompter.setText("an extra line\nand another\n" + text + "\nmore at the end");
+        QCOMPARE(r.line(), QString("line 20"));
+        for (int size = 12; size <= 30; ++size)
+            r.settings.set("textSize", size);
+        for (int size = 30; size >= 6; --size)
+            r.settings.set("textSize", size);
+        QCOMPARE(r.line(), QString("line 20"));
+        r.prompter.setStage({500, 900});
+        QCOMPARE(r.line(), QString("line 20"));
+        // At the top, new text above is what will be read first.
+        r.prompter.restart();
+        r.wait(1000);
+        r.prompter.setText("a new beginning\n" + text);
+        QCOMPARE(r.line(), QString("a new beginning"));
+        // Clearing it all while playing stops.
+        r.prompter.play();
+        r.prompter.setText("");
+        QVERIFY(!r.prompter.playing());
+        QCOMPARE(r.prompter.progress(), 0.0);
+        r.prompter.play();
+        QVERIFY(!r.prompter.playing());
+    }
+
+    void countsDownOnlyAtABeginning() {
+        Reading r(manyLines(35));
+        r.settings.set("countdown", 2);
+        QSignalSpy counted(&r.prompter, &Prompter::countdownChanged);
+        r.prompter.toggle();
+        QCOMPARE(r.prompter.countdown(), 2);
+        QVERIFY(!r.prompter.playing());
+        r.prompter.toggle(); // changed my mind
+        QCOMPARE(r.prompter.countdown(), 0);
+        QVERIFY(!r.prompter.playing());
+        r.prompter.toggle();
+        QTRY_VERIFY_WITH_TIMEOUT(r.prompter.playing(), 4000);
+        QCOMPARE(r.prompter.countdown(), 0);
+        r.wait(3000);
+        r.prompter.pause();
+        r.prompter.play(); // resumes at once
+        QVERIFY(r.prompter.playing());
+        r.prompter.pause();
+        r.prompter.restart();
+        r.prompter.play();
+        QCOMPARE(r.prompter.countdown(), 2);
+        r.prompter.pause();
+    }
+
+    // Settings
+
+    void settingsAreCheckedAndKept() {
+        QTemporaryDir dir;
+        const QString file = dir.filePath("deep/settings.json");
+        {
+            Settings settings(file);
+            settings.set("speed", 9000);
+            QCOMPARE(settings.value("speed").toDouble(), 400.0);
+            settings.set("speed", "quick");
+            QCOMPARE(settings.value("speed").toDouble(), 400.0);
+            settings.set("textColor", "tomato");
+            QCOMPARE(settings.value("textColor").toString(), QString("#ff6347"));
+            settings.set("textColor", "not a color");
+            QCOMPARE(settings.value("textColor").toString(), QString("#ff6347"));
+            settings.set("align", "sideways");
+            QCOMPARE(settings.value("align").toString(), QString("left"));
+            settings.set("nonsense", 1);
+            QVERIFY(!settings.values().contains("nonsense"));
+            settings.toggle("mirrorHorizontal");
+            settings.set("monitor", QVariantMap{{"id", "a|b|c"}, {"name", "DP-1"}});
+        }
+        Settings again(file);
+        QCOMPARE(again.value("speed").toDouble(), 400.0);
+        QCOMPARE(again.value("mirrorHorizontal").toBool(), true);
+        QCOMPARE(again.value("monitor").toMap().value("name").toString(), QString("DP-1"));
+        again.reset();
+        QCOMPARE(again.value("speed").toDouble(), 140.0);
+        QCOMPARE(again.value("monitor").toMap().value("name").toString(), QString("DP-1"));
+    }
+
+    void brokenSettingsAreSetAside() {
+        QTemporaryDir dir;
+        const QString file = dir.filePath("settings.json");
+        QVERIFY(write(file, "{ \"speed\": 200, oops"));
+        Settings settings(file);
+        QCOMPARE(settings.value("speed").toDouble(), 140.0);
+        QCOMPARE(contents(file + ".broken"), QByteArray("{ \"speed\": 200, oops"));
+    }
+
+    // The library
+
+    void scriptsAreSavedAsTheyAreTyped() {
+        QTemporaryDir dir;
+        const QString folder = dir.filePath("scripts");
+        Library library(folder);
+        library.begin({});
+        QVERIFY(library.file().isEmpty());
+        // Opening the app leaves nothing behind.
+        QVERIFY(library.flush());
+        QVERIFY(!QFileInfo::exists(folder));
+
+        library.edit("Hello");
+        QVERIFY(!library.saved());
+        QTRY_VERIFY(library.saved());
+        QCOMPARE(library.file(), QString("Untitled.md"));
+        QCOMPARE(contents(folder + "/Untitled.md"), QByteArray("Hello"));
+        QCOMPARE(library.scripts().size(), 1);
+
+        library.create();
+        library.edit("Another");
+        library.create(); // saves the one before
+        QCOMPARE(contents(folder + "/Untitled 2.md"), QByteArray("Another"));
+        QVERIFY(library.open("Untitled.md"));
+        QCOMPARE(library.text(), QString("Hello"));
+        QVERIFY(!library.open("../settings.json"));
+    }
+
+    void renamingNeverReplacesAnotherScript() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("a.md"), "A") && write(dir.filePath("b.md"), "B"));
+        Library library(dir.path());
+        QSignalSpy failed(&library, &Library::failed);
+        library.begin("a.md");
+        QCOMPARE(library.title(), QString("a"));
+        QVERIFY(!library.rename("b"));
+        QCOMPARE(failed.size(), 1);
+        QCOMPARE(contents(dir.filePath("b.md")), QByteArray("B"));
+        QVERIFY(library.rename("../Day 1/2"));
+        QCOMPARE(library.file(), QString("-Day 1-2.md"));
+        QVERIFY(!QFileInfo::exists(dir.filePath("a.md")));
+        QVERIFY(library.rename("  "));
+        QCOMPARE(library.file(), QString("-Day 1-2.md"));
+    }
+
+    void otherProgramsCanEditToo() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("a.md"), "one"));
+        Library library(dir.path());
+        QSignalSpy followed(&library, &Library::changedOnDisk), notices(&library, &Library::failed);
+        library.begin({});
+        QVERIFY(write(dir.filePath("a.md"), "two"));
+        QTRY_COMPARE(library.text(), QString("two"));
+        QCOMPARE(followed.size(), 1);
+        QVERIFY(library.saved());
+
+        // Both changed it: both are kept.
+        library.edit("mine");
+        QVERIFY(write(dir.filePath("a.md"), "theirs"));
+        QVERIFY(library.flush());
+        QCOMPARE(contents(dir.filePath("a.md")), QByteArray("theirs"));
+        QCOMPARE(library.file(), QString("a 2.md"));
+        QCOMPARE(contents(dir.filePath("a 2.md")), QByteArray("mine"));
+        QCOMPARE(notices.size(), 1);
+
+        QVERIFY(write(dir.filePath("new.txt"), "x"));
+        QTRY_COMPARE(library.scripts().size(), 3);
+    }
+
+    void importingCopies() {
+        QTemporaryDir dir, elsewhere;
+        const QString original = elsewhere.filePath("Talk.txt");
+        QVERIFY(write(original, "caf\xe9\r\nend")); // Latin-1, with Windows line ends
+        Library library(dir.path());
+        library.begin({});
+        QVERIFY(library.import(QUrl::fromLocalFile(original)));
+        QCOMPARE(library.text(), QString::fromUtf8("café\nend"));
+        library.edit("changed");
+        QVERIFY(library.flush());
+        QCOMPARE(contents(original), QByteArray("caf\xe9\r\nend"));
+        QCOMPARE(contents(dir.filePath("Talk.txt")), QByteArray("changed"));
+
+        // The same file twice is one copy; a changed one is another.
+        const QString notes = elsewhere.filePath("Notes.markdown");
+        QVERIFY(write(notes, "n"));
+        QVERIFY(library.import(QUrl::fromLocalFile(notes)));
+        QVERIFY(library.open("Talk.txt"));
+        QVERIFY(library.import(QUrl::fromLocalFile(notes)));
+        QCOMPARE(library.file(), QString("Notes.md"));
+        QCOMPARE(library.scripts().size(), 2);
+
+        QSignalSpy failed(&library, &Library::failed);
+        QVERIFY(write(elsewhere.filePath("image.md"), QByteArray("\x89PNG\0\0", 6)));
+        QVERIFY(!library.import(QUrl::fromLocalFile(elsewhere.filePath("image.md"))));
+        QVERIFY(!library.import(QUrl::fromLocalFile(elsewhere.filePath("missing.md"))));
+        QCOMPARE(failed.size(), 2);
+        QCOMPARE(library.file(), QString("Notes.md"));
+    }
+
+    void aFailedSaveKeepsTheText() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("a.md"), "one"));
+        Library library(dir.path());
+        library.begin({});
+        QSignalSpy failed(&library, &Library::failed);
+        library.edit("two");
+        QVERIFY(QFile::setPermissions(dir.path(), QFile::ReadOwner | QFile::ExeOwner));
+        const bool flushed = library.flush();
+        library.create(); // refuses to leave unsaved work
+        const QString text = library.text();
+        QFile::setPermissions(dir.path(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        QVERIFY(!flushed);
+        QCOMPARE(text, QString("two"));
+        QVERIFY(!failed.isEmpty());
+        QCOMPARE(contents(dir.filePath("a.md")), QByteArray("one"));
+        QVERIFY(library.flush());
+        QCOMPARE(contents(dir.filePath("a.md")), QByteArray("two"));
+    }
+
+    void trashedScriptsCanBeRestored() {
+        // A trash of its own: Qt puts files in the one under XDG_DATA_HOME
+        // when it is on the same disk.
+        QTemporaryDir dir;
+        const QByteArray data = qgetenv("XDG_DATA_HOME");
+        qputenv("XDG_DATA_HOME", dir.filePath("data").toUtf8());
+        const auto restore = qScopeGuard([&] { data.isNull() ? qunsetenv("XDG_DATA_HOME") : qputenv("XDG_DATA_HOME", data); });
+        QVERIFY(QDir(dir.path()).mkpath("scripts") && QDir(dir.path()).mkpath("data"));
+        QVERIFY(write(dir.filePath("scripts/a.md"), "A") && write(dir.filePath("scripts/b.md"), "B"));
+        Library library(dir.filePath("scripts"));
+        library.begin("a.md");
+        library.edit("A, just typed");
+
+        // Another script goes without disturbing the open one.
+        QVERIFY(library.trash("b.md"));
+        QCOMPARE(library.file(), QString("a.md"));
+        QCOMPARE(contents(dir.filePath("data/Trash/files/b.md")), QByteArray("B"));
+        QCOMPARE(library.scripts().size(), 1);
+
+        // The open one goes with what was just typed, and stays gone.
+        QVERIFY(library.trash("a.md"));
+        QCOMPARE(contents(dir.filePath("data/Trash/files/a.md")), QByteArray("A, just typed"));
+        QVERIFY(library.file().isEmpty());
+        QCOMPARE(library.text(), QString());
+        QVERIFY(library.flush());
+        QCOMPARE(QDir(dir.filePath("scripts")).entryList(QDir::Files), QStringList());
+
+        QSignalSpy failed(&library, &Library::failed);
+        QVERIFY(!library.trash("missing.md"));
+        QVERIFY(!library.trash("../data"));
+        QCOMPARE(failed.size(), 1);
+    }
+
+    // Monitors
+
+    void theMonitorIsRememberedByWhatItIs() {
+        const Screens::Monitor desk{"ASUS", "PA278QV", "", "DP-3", {2560, 1440}};
+        const Screens::Monitor prompter{"Elgato", "Prompter", "", "DVI-I-1", {1024, 600}};
+        Screens::Monitor moved = prompter;
+        moved.name = "DVI-I-2";
+        const QVariantMap chosen{{"id", prompter.id()}, {"name", "DVI-I-1"}};
+        QCOMPARE(Screens::find({desk, prompter}, chosen), 1);
+        QCOMPARE(Screens::find({moved, desk}, chosen), 0);
+        QCOMPARE(Screens::find({desk}, chosen), -1);
+        // Two of the same: the port tells them apart.
+        QCOMPARE(Screens::find({moved, prompter}, chosen), 1);
+        // And when it is unplugged, its twin doesn't take over.
+        QVariantMap twin = chosen;
+        twin["twin"] = true;
+        QCOMPARE(Screens::find({moved, prompter}, twin), 1);
+        QCOMPARE(Screens::find({moved, desk}, twin), -1);
+        // One that says nothing about itself is known by its port alone.
+        const Screens::Monitor plain{"", "", "", "HEADLESS-1", {800, 600}};
+        QCOMPARE(Screens::find({desk, plain}, {{"id", plain.id()}, {"name", "HEADLESS-1"}}), 1);
+        QCOMPARE(Screens::find({desk}, {{"id", plain.id()}, {"name", "HEADLESS-1"}}), -1);
+
+        QCOMPARE(Screens::suggest({desk, plain, prompter}, "DP-3"), 2);
+        QCOMPARE(Screens::suggest({desk, plain}, "DP-3"), 1);
+        QCOMPARE(Screens::suggest({desk}, "DP-3"), 0);
+        QCOMPARE(Screens::suggest({}, ""), -1);
+    }
+
+    // The command line
+
+    void theCommandLineIsUnderstood() {
+        const auto read = [](QStringList words) { return Cli::read(QStringList{"teleprompter"} + words); };
+        QCOMPARE(read({}).what, Cli::Invocation::OpenWindow);
+        QCOMPARE(read({"toggle", "--json"}).request["command"].toString(), QString("toggle"));
+        QVERIFY(read({"toggle", "--json"}).json);
+        QCOMPARE(read({"speed", "150"}).request["value"].toDouble(), 150.0);
+        QCOMPARE(read({"back"}).what, Cli::Invocation::Send);
+        for (const QStringList &wrong : {QStringList{"speed"}, {"speed", "fast"}, {"speed", "4000"}, {"speed", "nan"},
+                                         {"play", "now"}, {"--loud"}, {"no-such-file.md"}, {"back", "-3"}})
+            QCOMPARE(read(wrong).what, Cli::Invocation::Wrong);
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("play"), "x"));
+        const auto opened = read({dir.filePath("play")});
+        QCOMPARE(opened.what, Cli::Invocation::OpenWindow);
+        QCOMPARE(opened.request["file"].toString(), dir.filePath("play"));
+        QCOMPARE(read({"open", dir.filePath("play")}).request["file"].toString(), dir.filePath("play"));
+    }
+
+    void commandsReachTheApp() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("scripts"));
+        QVERIFY(write(dir.filePath("scripts/a.md"), "# One\nhello there\n# Two\nbye"));
+        App app({dir.filePath("settings.json"), dir.filePath("scripts")}, std::make_unique<FakePicker>());
+        app.settings.set("countdown", 0);
+        app.begin();
+        QVERIFY(app.control.listen(dir.filePath("socket")));
+
+        // Over the socket, as a keybinding would.
+        QLocalSocket socket;
+        socket.connectToServer(dir.filePath("socket"));
+        QVERIFY(socket.waitForConnected(1000));
+        socket.write("{\"command\":\"play\"}\n");
+        QTRY_VERIFY(socket.canReadLine());
+        const auto answer = QJsonDocument::fromJson(socket.readLine()).object();
+        QVERIFY(answer["ok"].toBool());
+        QVERIFY(answer["playing"].toBool());
+        QCOMPARE(answer["script"].toString(), QString("a"));
+        QCOMPARE(answer["words"].toInt(), 3);
+
+        const auto run = [&](const QString &command, double value = 0) {
+            QJsonObject request{{"command", command}};
+            if (value)
+                request["value"] = value;
+            return app.control.handle(request);
+        };
+        QVERIFY(!run("toggle")["playing"].toBool());
+        QCOMPARE(run("speed", 200)["speed"].toDouble(), 200.0);
+        QCOMPARE(run("slower")["speed"].toDouble(), 195.0);
+        QCOMPARE(run("next")["section"].toString(), QString("Two"));
+        QCOMPARE(run("restart")["progress"].toDouble(), 0.0);
+        QCOMPARE(run("list")["scripts"].toArray().size(), 1);
+        QVERIFY(!run("dance")["ok"].toBool());
+        QVERIFY(!app.control.handle({})["ok"].toBool());
+        const auto missing = app.control.handle({{"command", "open"}, {"file", dir.filePath("missing.md")}});
+        QVERIFY(!missing["ok"].toBool());
+        QVERIFY(missing["error"].toString().contains("missing.md"));
+        run("play");
+        app.library.create();
+        QVERIFY(!run("status")["playing"].toBool());
+        QVERIFY(!run("play")["ok"].toBool());
+    }
+
+    // Theme and language
+
+    void themeFallsBack() {
+        QTemporaryDir dir;
+        Theme theme(dir.path());
+        QCOMPARE(theme.accent(), QColor("#FFD60A"));
+        QCOMPARE(theme.accentForeground(), QColor("black"));
+        QVERIFY(!theme.light());
+        QCOMPARE(theme.radius(), 0);
+    }
+
+    void themeReadsThePalette() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("theme"));
+        QVERIFY(write(dir.path() + "/theme/colors.toml", "mode = \"light\"\n"
+                                                         "theme_type = \"dark\"\n"
+                                                         "accent = \"#112233\"\n"
+                                                         "bg = #fafafa # paper\n"
+                                                         "foreground = '#202020'\n"
+                                                         "color1 = \"#aa0000\"\n"));
+
+        Theme theme(dir.path());
+        QCOMPARE(theme.accent(), QColor("#112233"));
+        QCOMPARE(theme.accentForeground(), QColor("white"));
+        QCOMPARE(theme.background(), QColor("#fafafa"));
+        QCOMPARE(theme.foreground(), QColor("#202020"));
+        QCOMPARE(theme.colors().value("red").value<QColor>(), QColor("#aa0000"));
+        QVERIFY(theme.light());
+    }
+
+    void themeAsksHyprlandAgainOnlyWhenItReloads() {
+        // The fake Hyprland lives outside the theme directory, whose changes
+        // the Theme also follows.
+        QTemporaryDir dir, hypr;
+        const QString command = fakeHyprctl(hypr.path());
+        QVERIFY(write(hypr.filePath("response.json"), "{\"int\":4}"));
+        QLocalServer events;
+        QVERIFY(events.listen(hypr.filePath("events.sock")));
+
+        // Once on start, and once more when the event socket connects.
+        Theme theme(dir.path(), nullptr, command, events.fullServerName());
+        QTRY_VERIFY(events.hasPendingConnections());
+        QLocalSocket *hyprland = events.nextPendingConnection();
+        QTRY_COMPARE(lines(hypr.filePath("calls")), 2);
+        QTRY_COMPARE(theme.radius(), 4);
+
+        QVERIFY(write(hypr.filePath("response.json"), "{\"int\":10}"));
+        QTest::qWait(300);
+        QCOMPARE(lines(hypr.filePath("calls")), 2);
+        // Events arrive in pieces; only a whole configreloaded line counts.
+        hyprland->write("activewindow>>kitty,~\nconfigrel");
+        hyprland->flush();
+        QTest::qWait(100);
+        QCOMPARE(lines(hypr.filePath("calls")), 2);
+        hyprland->write("oaded>>\n");
+        QTRY_COMPARE(theme.radius(), 10);
+        QCOMPARE(lines(hypr.filePath("calls")), 3);
+    }
+
+    void themeReachesHyprlandOnceItListens() {
+        QTemporaryDir dir, hypr;
+        const QString command = fakeHyprctl(hypr.path());
+        QVERIFY(write(hypr.filePath("response.json"), "{\"int\":4}"));
+        Theme theme(dir.path(), nullptr, command, hypr.filePath("events.sock"));
+        QTRY_COMPARE(theme.radius(), 4);
+
+        QVERIFY(write(hypr.filePath("response.json"), "{\"int\":8}"));
+        QLocalServer events;
+        QVERIFY(events.listen(hypr.filePath("events.sock")));
+        QTRY_VERIFY_WITH_TIMEOUT(events.hasPendingConnections(), 5000);
+        QTRY_COMPARE(theme.radius(), 8);
+    }
+
+    void translatorFallsBackToEnglish() {
+        QTemporaryDir dir;
+        Translator translator(dir.path() + "/language", dir.path());
+        QCOMPARE(translator.language(), QString("en"));
+        QVERIFY(translator.translate("Main", "Save").isNull());
+    }
+
+    void translatorFollowsTheLanguageFile() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.path() + "/language", "pt-BR\n"));
+        QVERIFY(write(dir.path() + "/pt.json", R"({"Save": "Guardar", "Open": "Abrir"})"));
+        QVERIFY(write(dir.path() + "/pt-BR.json", R"({"Save": "Salvar"})"));
+
+        Translator translator(dir.path() + "/language", dir.path());
+        QCOMPARE(translator.language(), QString("pt-BR"));
+        QCOMPARE(translator.translate("Main", "Save"), QString("Salvar"));
+        QCOMPARE(translator.translate("Main", "Open"), QString("Abrir"));
+        QVERIFY(translator.translate("Main", "Quit").isNull());
+    }
+
+    void translatorSeesAFirstPick() {
+        // Before the first pick there is no ~/.config/omarchy to watch.
+        QTemporaryDir dir;
+        QVERIFY(write(dir.path() + "/da.json", R"({"Save": "Gem"})"));
+        Translator translator(dir.path() + "/omarchy/language", dir.path());
+        QVERIFY(QDir(dir.path()).mkpath("omarchy"));
+        QVERIFY(write(dir.path() + "/omarchy/language", "da\n"));
+        QTRY_COMPARE(translator.translate("Main", "Save"), QString("Gem"));
+    }
+
+    void translatorPicksPluralForms() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.path() + "/language", "ru\n"));
+        QVERIFY(write(dir.path() + "/en.json", R"({"%n clips": {"one": "%n clip", "other": "%n clips"},
+                                                   "%n files": {"one": "%n file", "other": "%n files"}})"));
+        QVERIFY(write(dir.path() + "/ru.json", R"({"%n clips": {"one": "%n клип", "few": "%n клипа", "many": "%n клипов", "other": "%n клипа"}})"));
+
+        Translator translator(dir.path() + "/language", dir.path());
+        QCOMPARE(translator.translate("Main", "%n clips", nullptr, 21), QString("%n клип"));
+        QCOMPARE(translator.translate("Main", "%n clips", nullptr, 22), QString("%n клипа"));
+        QCOMPARE(translator.translate("Main", "%n clips", nullptr, 25), QString("%n клипов"));
+        // An untranslated counted string falls back to English, with English rules.
+        QCOMPARE(translator.translate("Main", "%n files", nullptr, 21), QString("%n files"));
+    }
+
+    void englishCatalogListsEveryString() {
+        // en.json is what translators work from: every text the sources
+        // translate is in it, as itself or, when counted, as its English
+        // plural forms, and nothing else is.
+        const QString sources = QFileInfo(QFINDTESTDATA("../src/Main.qml")).absolutePath();
+        QStringList problems;
+        const QMap<QString, bool> used = translatables(sources, &problems);
+        const QJsonObject english = readCatalog(sources + "/i18n/en.json");
+        for (auto it = used.begin(); it != used.end(); ++it) {
+            const QJsonValue value = english.value(it.key());
+            if (value.isUndefined())
+                problems << "missing from en.json: " + it.key();
+            else if (it.value() && (value.toObject().keys() != QStringList{"one", "other"}
+                                    || value.toObject().value("other").toString() != it.key()))
+                problems << "counted, so needs its one and other forms: " + it.key();
+            else if (!it.value() && value.toString() != it.key())
+                problems << "should be itself: " + it.key();
+        }
+        for (const QString &key : english.keys())
+            if (!used.contains(key))
+                problems << "in en.json but no source translates it: " + key;
+        QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
+    }
+
+    void catalogsMatchTheEnglishOne() {
+        // A catalog may lack a string (it shows in English meanwhile), but what
+        // it has translates something in en.json, with the same placeholders,
+        // and a counted string has every form its language uses.
+        const QString folder = QFileInfo(QFINDTESTDATA("../src/i18n/en.json")).absolutePath();
+        const QJsonObject english = readCatalog(folder + "/en.json");
+        QStringList problems;
+        for (const QFileInfo &file : QDir(folder).entryInfoList({"*.json"}, QDir::Files)) {
+            const QString code = file.completeBaseName();
+            const QJsonObject catalog = readCatalog(file.filePath());
+            if (catalog.isEmpty())
+                problems << code + ": not a JSON object, or empty";
+            // Some languages reach a form only at a million ("many" in French).
+            QSet<QString> categories{"other", Translator::pluralCategory(code, 1000000)};
+            for (long long n = 0; n <= 1000; ++n)
+                categories << Translator::pluralCategory(code, n);
+            for (auto it = catalog.begin(); it != catalog.end(); ++it) {
+                const QString where = code + ": " + it.key() + ": ";
+                const QJsonValue source = english.value(it.key());
+                if (source.isUndefined()) {
+                    problems << where + "not in en.json";
+                } else if (source.isString()) {
+                    if (!it.value().isString() || it.value().toString().isEmpty())
+                        problems << where + "needs a translation";
+                    else if (placeholders(it.value().toString()) != placeholders(it.key()))
+                        problems << where + "has other placeholders than the English";
+                } else {
+                    const QJsonObject forms = it.value().toObject();
+                    const QStringList wanted = placeholders(source.toObject().value("other").toString());
+                    for (const QString &category : categories)
+                        if (forms.value(category).toString().isEmpty())
+                            problems << where + "needs its " + category + " form";
+                    // A form other than "other" may say its number in words.
+                    for (auto form = forms.begin(); form != forms.end(); ++form) {
+                        const QStringList has = placeholders(form.value().toString());
+                        QStringList needed = wanted;
+                        if (form.key() != "other")
+                            needed.removeIf([&](const QString &p) { return p.endsWith('n') && !has.contains(p); });
+                        if (has != needed)
+                            problems << where + form.key() + " has other placeholders than the English";
+                    }
+                }
+            }
+        }
+        QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
+    }
+
+    void windowWritesAndPrompts() {
+        // A temp language, theme and library, so the test never depends on
+        // the desktop's, nor touches the user's scripts.
+        QTemporaryDir dir;
+        Translator translator(dir.path() + "/language");
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path());
+        auto given = std::make_unique<FakePicker>();
+        FakePicker *picker = given.get();
+        App app({dir.filePath("settings.json"), dir.filePath("scripts")}, std::move(given));
+        app.settings.set("countdown", 0);
+
+        QQmlApplicationEngine engine;
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+            for (const auto &error : errors)
+                warnings << error.toString();
+        });
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        app.expose(engine.rootContext());
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY2(!engine.rootObjects().isEmpty(), qPrintable(warnings.join('\n')));
+        app.begin();
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+
+        // An empty library opens ready to write in, and keys are only text.
+        auto *editor = item(window->contentItem(), "editor");
+        QVERIFY(editor && editor->hasActiveFocus());
+        for (const char c : QByteArray("Hi there you m?"))
+            QTest::keyClick(window, c);
+        QCOMPARE(app.library.text(), QString("Hi there you m?"));
+        QVERIFY(!app.prompter.playing());
+        QVERIFY(!app.settings.value("mirrorHorizontal").toBool());
+        auto *counts = item(window->contentItem(), "counts");
+        QCOMPARE(counts->property("text").toString(), QString("4 words"));
+
+        // Characters a plain-text round trip would lose survive typing.
+        auto *document = editor->property("textDocument").value<QQuickTextDocument *>();
+        QVERIFY(document);
+        app.library.edit(QString::fromUtf8("10\u00a0km"));
+        QMetaObject::invokeMethod(&app.library, "opened");
+        QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+        QTest::keyClick(window, '!');
+        QCOMPARE(app.library.text(), QString::fromUtf8("10\u00a0km!"));
+
+        // After Escape the same keys drive the prompter.
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(item(window->contentItem(), "preview")->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Space);
+        QVERIFY(app.prompter.playing());
+        QTest::keyClick(window, Qt::Key_Space);
+        QVERIFY(!app.prompter.playing());
+        QTest::keyClick(window, Qt::Key_M);
+        QVERIFY(app.settings.value("mirrorHorizontal").toBool());
+        QTest::keyClick(window, Qt::Key_Right);
+        QCOMPARE(app.settings.value("speed").toDouble(), 145.0);
+        QCOMPARE(app.library.text(), QString::fromUtf8("10\u00a0km!"));
+
+        // Naming it, and going back to writing with Enter.
+        auto *title = item(window->contentItem(), "titleField");
+        QTest::keyClick(window, Qt::Key_F2);
+        QVERIFY(title->hasActiveFocus());
+        for (const char c : QByteArray("Run"))
+            QTest::keyClick(window, c);
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(app.library.file(), QString("Run.md"));
+        QCOMPARE(title->property("text").toString(), QString("Run"));
+        QVERIFY(editor->hasActiveFocus());
+        QCOMPARE(contents(dir.filePath("scripts/Run.md")), QByteArray("10\xc2\xa0km!"));
+
+        // Another program's edit shows up in the editor.
+        QVERIFY(write(dir.filePath("scripts/Run.md"), "From outside, with more words"));
+        QTRY_COMPARE(editor->property("text").toString(), QString("From outside, with more words"));
+
+        QTest::keyClick(window, Qt::Key_O, Qt::ControlModifier);
+        QCOMPARE(picker->asked, 1);
+
+        // Up on the prompter, and down again from there.
+        auto *view = window->findChild<QQuickWindow *>("prompterWindow");
+        if (!view)
+            for (QWindow *other : QGuiApplication::topLevelWindows())
+                if (other->objectName() == "prompterWindow")
+                    view = qobject_cast<QQuickWindow *>(other);
+        QVERIFY(view);
+        QVERIFY(!view->isVisible());
+        QTest::keyClick(window, Qt::Key_F5);
+        QVERIFY(app.prompter.shown());
+        QTRY_VERIFY(view->isVisible());
+        QCOMPARE(view->visibility(), QWindow::FullScreen);
+        QVERIFY(QTest::qWaitForWindowActive(view));
+        QTest::keyClick(view, Qt::Key_Space);
+        QVERIFY(app.prompter.playing());
+        // Closing the editor leaves the script up, and it comes back after.
+        window->close();
+        QVERIFY(!window->isVisible());
+        QVERIFY(app.prompter.playing());
+        QTest::keyClick(view, Qt::Key_Escape);
+        QVERIFY(!app.prompter.shown());
+        QVERIFY(!app.prompter.playing());
+        QTRY_VERIFY(!view->isVisible());
+        QVERIFY(window->isVisible());
+
+        auto *help = window->findChild<QObject *>("help");
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        QTest::keyClick(window, Qt::Key_F1);
+        QTRY_VERIFY(help->property("opened").toBool());
+        // A Material popup animates out: `opened` drops at once, `visible` after.
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!help->property("visible").toBool());
+
+        // Trash asks first, and closing the question keeps the script.
+        auto *trash = window->findChild<QObject *>("trashDialog");
+        QVERIFY(trash);
+        QMetaObject::invokeMethod(trash, "ask", Q_ARG(QVariant, "Run.md"), Q_ARG(QVariant, "Run"));
+        QTRY_VERIFY(trash->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!trash->property("visible").toBool());
+        QVERIFY(QFileInfo::exists(dir.filePath("scripts/Run.md")));
+
+        // A problem is shown until it is read.
+        emit app.library.failed("Something went wrong");
+        QCOMPARE(item(window->contentItem(), "noticeText")->property("text").toString(), QString("Something went wrong"));
+        QVERIFY(item(window->contentItem(), "notice")->isVisible());
+
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        QCoreApplication::removeTranslator(&translator);
+    }
+};
+
+QTEST_MAIN(TeleprompterTests)
+#include "teleprompter_tests.moc"

@@ -1,0 +1,33 @@
+import QtQuick
+
+// The prompter's own keys, the same in both windows. Presenter remotes and
+// foot pedals press these too: Page Up and Page Down, arrows, or Space.
+Item {
+    id: keys
+
+    property bool active: true
+
+    function size(by) { settings.set("textSize", settings.values.textSize + by) }
+
+    Shortcut { sequence: "Space"; enabled: keys.active; autoRepeat: false; onActivated: prompter.toggle() }
+    Shortcut { sequence: "Up"; enabled: keys.active; onActivated: prompter.nudge(-1) }
+    Shortcut { sequence: "Down"; enabled: keys.active; onActivated: prompter.nudge(1) }
+    Shortcut { sequence: "Left"; enabled: keys.active; onActivated: prompter.faster(-5) }
+    Shortcut { sequence: "Right"; enabled: keys.active; onActivated: prompter.faster(5) }
+    Shortcut {
+        sequence: "PgDown"
+        enabled: keys.active
+        autoRepeat: false
+        onActivated: settings.values.pageKeys === "play" ? prompter.toggle() : prompter.next()
+    }
+    Shortcut {
+        sequence: "PgUp"
+        enabled: keys.active
+        onActivated: settings.values.pageKeys === "play" ? prompter.nudge(-2) : prompter.previous()
+    }
+    Shortcut { sequence: "Home"; enabled: keys.active; onActivated: prompter.restart() }
+    Shortcut { sequence: "Backspace"; enabled: keys.active; autoRepeat: false; onActivated: prompter.goBack() }
+    Shortcut { sequences: ["+", "="]; enabled: keys.active; onActivated: keys.size(1) }
+    Shortcut { sequence: "-"; enabled: keys.active; onActivated: keys.size(-1) }
+    Shortcut { sequence: "M"; enabled: keys.active; autoRepeat: false; onActivated: settings.toggle("mirrorHorizontal") }
+}

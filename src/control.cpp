@@ -1,0 +1,127 @@
+#include "control.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLocalSocket>
+#include <QStandardPaths>
+#include <QTimer>
+#include <QUrl>
+#include <cmath>
+
+#include "library.h"
+#include "prompter.h"
+#include "screens.h"
+#include "settings.h"
+
+Control::Control(Prompter *prompter, Library *library, Settings *settings, Screens *screens, QObject *parent)
+    : QObject(parent), m_prompter(prompter), m_library(library), m_settings(settings), m_screens(screens) {
+    m_server.setSocketOptions(QLocalServer::UserAccessOption);
+    connect(&m_server, &QLocalServer::newConnection, this, [this] {
+        while (QLocalSocket *socket = m_server.nextPendingConnection()) {
+            connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
+            // Someone who connects and says nothing doesn't stay.
+            QTimer::singleShot(5000, socket, &QLocalSocket::abort);
+            auto answer = [this, socket] {
+                if (!socket->canReadLine()) {
+                    if (socket->bytesAvailable() > 65536)
+                        socket->abort();
+                    return;
+                }
+                const QJsonObject response = handle(QJsonDocument::fromJson(socket->readLine()).object());
+                socket->write(QJsonDocument(response).toJson(QJsonDocument::Compact) + '\n');
+                socket->disconnectFromServer();
+            };
+            connect(socket, &QLocalSocket::readyRead, this, answer);
+            answer();
+        }
+    });
+}
+
+QString Control::socketPath() {
+    QString folder = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (folder.isEmpty())
+        folder = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+    return folder + "/teleprompter.sock";
+}
+
+bool Control::listen(const QString &path) {
+    // Only called while holding the lock, so a socket here was left by a crash.
+    QLocalServer::removeServer(path);
+    return m_server.listen(path);
+}
+
+QJsonObject Control::status() const {
+    const QVariantList sections = m_prompter->sections();
+    return {
+        {"ok", true},
+        {"running", true},
+        {"script", m_library->title()},
+        {"file", m_library->file()},
+        {"shown", m_prompter->shown()},
+        {"playing", m_prompter->playing()},
+        {"countdown", m_prompter->countdown()},
+        {"speed", m_settings->value("speed").toDouble()},
+        {"words", m_prompter->words()},
+        {"seconds", std::round(m_prompter->seconds())},
+        {"secondsLeft", std::round(m_prompter->secondsLeft())},
+        {"progress", std::round(m_prompter->progress() * 1000) / 1000},
+        {"section", sections.value(m_prompter->section()).toString()},
+        {"monitor", m_screens->label()},
+        {"monitorConnected", m_screens->connected()},
+    };
+}
+
+QJsonObject Control::handle(const QJsonObject &request) {
+    const QString command = request["command"].toString();
+    auto refuse = [](const QString &why) { return QJsonObject{{"ok", false}, {"error", why}}; };
+
+    if (command == "open") {
+        const QString file = request["file"].toString();
+        bool opened = true;
+        QString why;
+        if (!file.isEmpty()) {
+            const auto told = connect(m_library, &Library::failed, this, [&why](const QString &message) { why = message; });
+            opened = m_library->import(QUrl::fromLocalFile(file));
+            disconnect(told);
+        }
+        emit openRequested(request["activationToken"].toString());
+        if (!opened)
+            return refuse(why);
+    } else if (command == "list") {
+        QJsonObject answer = status();
+        answer["scripts"] = QJsonArray::fromVariantList(m_library->scripts());
+        answer["folder"] = m_library->folder();
+        return answer;
+    } else if (command == "play" || command == "toggle") {
+        if (m_prompter->words() == 0)
+            return refuse(tr("The script has no words to read yet."));
+        command == "play" ? m_prompter->play() : m_prompter->toggle();
+    } else if (command == "pause") {
+        m_prompter->pause();
+    } else if (command == "show") {
+        m_prompter->setShown(true);
+    } else if (command == "hide") {
+        m_prompter->setShown(false);
+    } else if (command == "restart") {
+        m_prompter->restart();
+    } else if (command == "next") {
+        m_prompter->next();
+    } else if (command == "previous") {
+        m_prompter->previous();
+    } else if (command == "return") {
+        m_prompter->goBack();
+    } else if (command == "forward" || command == "back") {
+        const double lines = request["value"].toDouble(1);
+        m_prompter->nudge(command == "back" ? -lines : lines);
+    } else if (command == "faster" || command == "slower") {
+        const double by = request["value"].toDouble(5);
+        m_prompter->faster(command == "slower" ? -by : by);
+    } else if (command == "speed") {
+        m_settings->set("speed", request["value"].toDouble());
+    } else if (command == "mirror") {
+        m_settings->toggle("mirrorHorizontal");
+    } else if (command != "status") {
+        return refuse(tr("Unknown command: %1").arg(command));
+    }
+    return status();
+}
