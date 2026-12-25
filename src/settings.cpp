@@ -20,6 +20,7 @@ const QHash<QString, Range> &ranges() {
     static const QHash<QString, Range> ranges{
         {"textSize", {4, 30}},   {"lineSpacing", {.9, 2.5}}, {"margin", {0, 35}},
         {"readingLine", {5, 95}}, {"countdown", {0, 15}},     {"speed", {40, 400}},
+        {"voiceLead", {-1, 2}},
     };
     return ranges;
 }
@@ -28,6 +29,7 @@ const QHash<QString, QStringList> &choices() {
     static const QHash<QString, QStringList> choices{
         {"align", {"left", "center"}},
         {"pageKeys", {"sections", "play"}},
+        {"voiceModel", {"fastconformer", "nemotron"}},
     };
     return choices;
 }
@@ -55,6 +57,10 @@ QVariantMap Settings::defaults() {
         {"mirrorVertical", false},
         {"countdown", 3.0},
         {"speed", 140.0},
+        {"followVoice", false},
+        {"voiceModel", QStringLiteral("fastconformer")},
+        // Lines, as the eyes are ahead of the voice, and not everyone's as far.
+        {"voiceLead", .25},
         {"pageKeys", QStringLiteral("sections")},
         {"monitor", QVariantMap()},
         {"lastScript", QString()},
@@ -129,7 +135,7 @@ void Settings::set(const QString &key, const QVariant &value) {
 
 void Settings::reset() {
     QVariantMap fresh = defaults();
-    for (const QString key : {"monitor", "lastScript"})
+    for (const QString key : {"monitor", "lastScript", "voiceModel"})
         fresh.insert(key, m_values.value(key));
     if (fresh == m_values)
         return;

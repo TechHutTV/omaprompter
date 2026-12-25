@@ -23,15 +23,19 @@ Prompter::Prompter(Settings *settings, QObject *parent) : QObject(parent), m_set
     connect(&m_ticker, &QTimer::timeout, this, &Prompter::tick);
     m_counter.setInterval(1000);
     connect(&m_counter, &QTimer::timeout, this, [this] {
-        startCountdown(m_countdown - 1);
-        if (m_countdown == 0)
+        // First playing and then done counting, so nothing takes the moment
+        // between the two for a pause.
+        if (m_countdown == 1)
             setPlaying(true);
+        startCountdown(m_countdown - 1);
     });
     connect(m_settings, &Settings::changed, this, &Prompter::applySettings);
     applySettings();
 }
 
 double Prompter::speed() const {
+    if (m_pace)
+        return *m_pace;
     // At so many words a minute the whole text passes in its reading time.
     return m_layout.words() > 0 ? m_layout.height() * m_speed / 60 / m_layout.words() : 0;
 }
@@ -59,6 +63,13 @@ QPointF Prompter::textOrigin() const {
 void Prompter::settle() {
     m_base = position();
     m_baseTime = m_clock();
+}
+
+void Prompter::setPace(std::optional<double> pace) {
+    if (pace == m_pace)
+        return;
+    settle();
+    m_pace = pace;
 }
 
 double Prompter::progress() const {
@@ -247,6 +258,8 @@ void Prompter::moveTo(double y, bool byHand) {
     m_base = qBound(0.0, y, m_layout.height());
     m_glide = seen - m_base;
     m_glideTime = now;
+    if (byHand)
+        emit movedByHand();
     emit positionChanged();
     emit moved();
 }

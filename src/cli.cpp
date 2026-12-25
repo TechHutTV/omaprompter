@@ -25,6 +25,7 @@ teleprompter next | previous   Go to the next or previous section
 teleprompter restart           Back to the top
 teleprompter return            Back to where you were before the last jump
 teleprompter mirror            Flip the text for a prompter's glass, or back
+teleprompter voice             Follow your voice, or scroll at the set speed again
 teleprompter status            What is on the prompter, and how far along
 teleprompter list              The scripts in your library
 
@@ -60,7 +61,7 @@ Cli::Invocation Cli::read(const QStringList &arguments) {
     auto wrong = [](const QString &problem) { return Invocation{Invocation::Wrong, {}, false, problem}; };
 
     static const QStringList plain{"play", "pause", "toggle", "show", "hide", "restart", "return",
-                                   "next", "previous", "mirror", "status", "list"};
+                                   "next", "previous", "mirror", "voice", "status", "list"};
     static const QStringList counted{"faster", "slower", "forward", "back", "speed"};
     const QString command = words.value(0);
     // A file named like a command is still reachable, as ./play.

@@ -20,7 +20,8 @@ public:
     QVariant value(const QString &key) const { return m_values.value(key); }
     Q_INVOKABLE void set(const QString &key, const QVariant &value);
     Q_INVOKABLE void toggle(const QString &key) { set(key, !value(key).toBool()); }
-    // The look and scrolling back to how they came, keeping the monitor.
+    // The look and scrolling back to how they came, keeping the monitor and
+    // the speech model.
     Q_INVOKABLE void reset();
     // Saves what was changed here. With nothing changed the file is left
     // alone, since it may have been edited by hand meanwhile.

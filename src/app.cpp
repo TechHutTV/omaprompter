@@ -8,9 +8,11 @@
 #include "portalfilepicker.h"
 #include "prompttext.h"
 
-App::App(const Places &places, std::unique_ptr<FilePicker> given, std::unique_ptr<Output> direct, QObject *parent)
+App::App(const Places &places, std::unique_ptr<FilePicker> given, std::unique_ptr<Output> direct,
+         std::unique_ptr<Ear> listening, QObject *parent)
     : QObject(parent), settings(places.settings), library(places.library), prompter(&settings),
-      output(std::move(direct)), screens(&settings, output.get()),
+      output(std::move(direct)), screens(&settings, output.get()), voiceModel(places.voice), ear(std::move(listening)),
+      voice(&settings, &prompter, &voiceModel, ear.get()),
       control(&prompter, &library, &settings, &screens),
       picker(given ? std::move(given) : std::make_unique<PortalFilePicker>()) {
     connect(&library, &Library::opened, this, [this] { prompter.load(library.text()); });
@@ -36,6 +38,10 @@ App::App(const Places &places, std::unique_ptr<FilePicker> given, std::unique_pt
     connect(&library, &Library::failed, this, &App::notice);
     connect(&settings, &Settings::failed, this, &App::notice);
     connect(&keepAwake, &KeepAwake::failed, this, &App::notice);
+    connect(&settings, &Settings::changed, this, [this] { voiceModel.choose(settings.value("voiceModel").toString()); });
+    voiceModel.choose(settings.value("voiceModel").toString());
+    connect(&voiceModel, &VoiceModel::failed, this, &App::notice);
+    connect(&voice, &Voice::failed, this, &App::notice);
 }
 
 void App::expose(QQmlContext *context) {
@@ -47,6 +53,8 @@ void App::expose(QQmlContext *context) {
     context->setContextProperty("prompter", &prompter);
     context->setContextProperty("screens", &screens);
     context->setContextProperty("output", output.get());
+    context->setContextProperty("voice", &voice);
+    context->setContextProperty("voiceModel", &voiceModel);
     context->setContextProperty("picker", picker.get());
     context->setContextProperty("control", &control);
 }

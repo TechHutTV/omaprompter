@@ -23,6 +23,7 @@ ColumnLayout {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignLeft
             text: setting.label
+            opacity: setting.enabled ? 1 : .5
             elide: Text.ElideRight
         }
         Label {

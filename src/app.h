@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "control.h"
+#include "ear.h"
 #include "filepicker.h"
 #include "keepawake.h"
 #include "library.h"
@@ -11,6 +12,8 @@
 #include "prompter.h"
 #include "screens.h"
 #include "settings.h"
+#include "voice.h"
+#include "voicemodel.h"
 
 class QQmlContext;
 
@@ -21,11 +24,13 @@ class App : public QObject {
 
 public:
     struct Places {
-        QString settings, library;
+        QString settings, library, voice;
     };
-    // Without an output, only the desktop's own monitors can be the prompter.
+    // Without an output, only the desktop's own monitors can be the prompter,
+    // and without an ear no voice can be followed.
     explicit App(const Places &places = {}, std::unique_ptr<FilePicker> picker = nullptr,
-                 std::unique_ptr<Output> output = nullptr, QObject *parent = nullptr);
+                 std::unique_ptr<Output> output = nullptr, std::unique_ptr<Ear> ear = nullptr,
+                 QObject *parent = nullptr);
 
     // Hands everything to the window.
     void expose(QQmlContext *context);
@@ -43,6 +48,9 @@ public:
     std::unique_ptr<Output> output;
     Screens screens;
     KeepAwake keepAwake;
+    VoiceModel voiceModel;
+    std::unique_ptr<Ear> ear;
+    Voice voice;
     Control control;
     std::unique_ptr<FilePicker> picker;
 

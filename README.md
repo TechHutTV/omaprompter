@@ -12,6 +12,7 @@ Teleprompter is a prompter app for Omarchy. Write or paste a script, put it on a
 - Fills the monitor you choose, or an [Elgato Prompter](#elgato-prompter) the desktop can't use, and remembers it by make and model. If it's unplugged, the script pauses, and it comes back when the monitor does.
 - Mirrors the text left to right, top to bottom, or both, for a prompter's glass.
 - Scrolls smoothly at a set number of words a minute, with a countdown before you start and the time left on screen.
+- Or [follows your voice](#following-your-voice): the text moves as you read aloud, and waits when you stop. It listens on your own computer, in English.
 - Keeps your place when you edit the script or change the text size.
 - Keeps the screen awake while a script is up.
 - Works from the keyboard, a presenter remote, a foot pedal, or Hyprland keybindings.
@@ -50,12 +51,13 @@ These work on the prompter, and in the editor's window after you press Esc:
 | --- | --- |
 | Space | Play or pause |
 | Up / Down | Back or forward a line (the mouse wheel does the same) |
-| Left / Right | Slower or faster |
+| Left / Right | Slower or faster, or while it follows your voice, less or more ahead of it |
 | Page Up / Page Down | Previous or next section |
 | Home | Back to the top |
 | Backspace | Back to where you were before the last jump |
 | + / - | Larger or smaller text |
 | M | Mirror left to right |
+| V | Follow your voice, or scroll at the set speed again |
 | Esc | Take the script off the prompter |
 
 If a remote or pedal only sends Page Up and Page Down, you can make them play, pause and step back instead, under **Scrolling**. Without sections, they jump between paragraphs.
@@ -84,9 +86,37 @@ o.bind("SUPER + F9", "Teleprompter play or pause", "teleprompter toggle")
 o.bind("SUPER + F10", "Teleprompter back a line", "teleprompter back")
 o.bind("SUPER + F11", "Teleprompter slower", "teleprompter slower")
 o.bind("SUPER + F12", "Teleprompter faster", "teleprompter faster")
+o.bind("SUPER + SHIFT + F9", "Teleprompter follows my voice or not", "teleprompter voice")
 ```
 
 `teleprompter --help` lists every command. Add `--json` for output a script can read. The commands need the app to be open.
+
+## Following your voice
+
+Turn on **Follow my voice** under **Scrolling**, or press V. It needs a speech model, which you choose there and download once:
+
+| Model | Download | |
+| --- | --- | --- |
+| [FastConformer](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/stt_en_fastconformer_hybrid_large_streaming_80ms) (recommended) | 137 MB | Quick, and light enough for any computer |
+| [Nemotron Speech](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) | 662 MB | Hears words more accurately, but needs a fast computer |
+
+NVIDIA made both, but they run on the processor. You don't need an NVIDIA graphics card, or any other.
+
+From then on the script keeps to the words you say instead of the clock:
+
+- Pause, or talk about something else, and the text waits. It goes on after about three words of the script.
+- Skip a part or start a paragraph over, and the text goes there after four or five words. It looks up to 300 words in each direction.
+- Cues in square brackets and section titles aren't expected to be read.
+- After the last word the script stops by itself.
+- The keys still work. If you move the script by hand, it listens for you from there.
+
+**Text ahead of your voice** sets how far ahead of the words you say the text is, from a line behind to two lines ahead. Change it if the text runs away from you or lags behind.
+
+Your voice sets the speed then, so **Speed** only decides the time left on screen. Both models only understand English, and the text follows numbers written as digits less well, since they are heard as words. If it loses you, press V to scroll at the set speed. A computer too slow for the chosen model goes over to that by itself, and says so.
+
+It uses the desktop's default microphone, which is on only while a script plays or counts down. What you say is turned into words on this computer, and neither the sound nor the words are saved or sent anywhere. The only thing it goes online for is the model, when you click **Download**.
+
+The models come from huggingface.co, converted for ONNX Runtime ([FastConformer](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-80ms-int8), [Nemotron](https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-160ms-int8-2026-04-25)). They have NVIDIA's own terms, and are neither in this repository nor in the package. They are kept in `~/.local/share/teleprompter/voice`, each in a folder of its own; delete one to remove it.
 
 ## Elgato Prompter
 
@@ -133,7 +163,11 @@ bin/build
 bin/test
 ```
 
-`src/prompter.cpp` works out where the text is from the clock, `src/promptlayout.cpp` breaks it into lines, and `src/prompttext.cpp` draws it. The preview and the prompter share all three. `src/drmoutput.cpp` finds the displays the desktop leaves alone and puts frames on them, and `src/directview.cpp` draws those frames. Settings are in `~/.config/teleprompter/settings.json`.
+`src/prompter.cpp` works out where the text is from the clock, `src/promptlayout.cpp` breaks it into lines, and `src/prompttext.cpp` draws it. The preview and the prompter share all three. `src/drmoutput.cpp` finds the displays the desktop leaves alone and puts frames on them, and `src/directview.cpp` draws those frames.
+
+For a voice, `src/speech.cpp` opens the microphone, `src/recogniser.cpp` turns sound into words with ONNX Runtime, `src/follower.cpp` finds them in the script, and `src/voice.cpp` moves the text there.
+
+Settings are in `~/.config/teleprompter/settings.json`.
 
 ## License
 

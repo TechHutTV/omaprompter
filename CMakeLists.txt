@@ -9,10 +9,11 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml OpenGL Quick QuickControls2 DBus Test)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Multimedia Network Qml OpenGL Quick QuickControls2 DBus Test)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(DRM REQUIRED IMPORTED_TARGET libdrm)
 pkg_check_modules(UDEV REQUIRED IMPORTED_TARGET libudev)
+pkg_check_modules(ONNX REQUIRED IMPORTED_TARGET libonnxruntime)
 
 # Everything but main.cpp, shared by the app and the tests, so each source
 # compiles once and a new file in src/ needs no line here.
@@ -21,8 +22,8 @@ list(REMOVE_ITEM teleprompter_sources ${CMAKE_SOURCE_DIR}/src/main.cpp)
 add_library(teleprompter_core STATIC ${teleprompter_sources})
 target_include_directories(teleprompter_core PUBLIC src)
 target_link_libraries(teleprompter_core PUBLIC
-  Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::OpenGL Qt6::Quick Qt6::QuickControls2 Qt6::DBus
-  PkgConfig::DRM PkgConfig::UDEV)
+  Qt6::Core Qt6::Gui Qt6::Multimedia Qt6::Network Qt6::Qml Qt6::OpenGL Qt6::Quick Qt6::QuickControls2 Qt6::DBus
+  PkgConfig::DRM PkgConfig::UDEV PkgConfig::ONNX)
 target_compile_options(teleprompter_core PUBLIC -Wall -Wextra)
 
 add_executable(teleprompter src/main.cpp src/resources.qrc)

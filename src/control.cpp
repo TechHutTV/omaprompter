@@ -60,6 +60,7 @@ QJsonObject Control::status() const {
         {"shown", m_prompter->shown()},
         {"playing", m_prompter->playing()},
         {"countdown", m_prompter->countdown()},
+        {"followVoice", m_settings->value("followVoice").toBool()},
         {"speed", m_settings->value("speed").toDouble()},
         {"words", m_prompter->words()},
         {"seconds", std::round(m_prompter->seconds())},
@@ -125,6 +126,8 @@ QJsonObject Control::handle(const QJsonObject &request) {
         m_settings->set("speed", request["value"].toDouble());
     } else if (command == "mirror") {
         m_settings->toggle("mirrorHorizontal");
+    } else if (command == "voice") {
+        m_settings->toggle("followVoice");
     } else if (command != "status") {
         return refuse(tr("Unknown command: %1").arg(command));
     }
