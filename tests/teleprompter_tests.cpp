@@ -1096,6 +1096,16 @@ private slots:
         QTRY_COMPARE(notices.size(), 2);
         QVERIFY(!desk.app->prompter.shown());
         QCOMPARE(output.on, "");
+
+        // What went wrong before it was plugged in again is over.
+        desk.app->prompter.setShown(true);
+        emit output.failed("No such device");
+        output.plug(false);
+        output.plug(true);
+        QTest::qWait(100);
+        QCOMPARE(notices.size(), 2);
+        QVERIFY(desk.app->prompter.shown());
+        QCOMPARE(output.on, "DVI-I-1");
     }
 
     void theCommandLineIsUnderstood() {

@@ -26,15 +26,24 @@ DrmOutput::DrmOutput(QObject *parent) : Output(parent), m_udev(udev_new()) {
     m_settle.setInterval(100);
     connect(&m_settle, &QTimer::timeout, this, &DrmOutput::refresh);
 
-    // A flip that was never answered, such as after the driver restarted.
+    // A flip that was never answered, such as after the driver restarted. Taking
+    // the display again leaves behind an answer that is only late, which would
+    // pass for a later frame's.
     m_late.setSingleShot(true);
     m_late.setInterval(1000);
     connect(&m_late, &QTimer::timeout, this, [this] {
-        if (setMode())
-            emit shown();
+        const QString name = m_display.monitor.name;
+        const QImage frame = m_frame;
+        QString why;
+        if (start(name, &why).isEmpty())
+            lose(name, why);
         else
-            lose(errno);
+            show(frame);
     });
+
+    m_again.setSingleShot(true);
+    m_again.setInterval(2);
+    connect(&m_again, &QTimer::timeout, this, &DrmOutput::flip);
 
     if (!m_udev)
         return;
@@ -230,6 +239,7 @@ QSize DrmOutput::start(const QString &name, QString *why) {
 
 void DrmOutput::stop() {
     m_late.stop();
+    m_again.stop();
     if (m_flips) {
         // It may be the one calling.
         m_flips->setEnabled(false);
@@ -256,17 +266,26 @@ void DrmOutput::stop() {
 void DrmOutput::show(const QImage &frame) {
     if (m_card < 0)
         return;
+    m_frame = frame;
     const QImage image = frame.convertToFormat(QImage::Format_RGB32);
     const Buffer &next = m_buffers[1 - m_front];
     const size_t line = std::min<size_t>(size_t(image.width()) * 4, next.pitch);
     for (int y = 0; y < std::min<int>(image.height(), m_display.mode.vdisplay); ++y)
         memcpy(next.pixels + size_t(y) * next.pitch, image.constScanLine(y), line);
-    if (drmModePageFlip(m_card, m_display.crtc, next.id, DRM_MODE_PAGE_FLIP_EVENT, this) != 0) {
-        lose(errno);
-        return;
+    m_tries = 0;
+    flip();
+}
+
+void DrmOutput::flip() {
+    if (drmModePageFlip(m_card, m_display.crtc, m_buffers[1 - m_front].id, DRM_MODE_PAGE_FLIP_EVENT, this) == 0) {
+        m_front = 1 - m_front;
+        m_late.start();
+    } else if (errno == EBUSY && ++m_tries < 100) {
+        // Still setting the mode, as it is for a moment after taking the display.
+        m_again.start();
+    } else {
+        lose(m_display.monitor.name, reason(errno));
     }
-    m_front = 1 - m_front;
-    m_late.start();
 }
 
 void DrmOutput::readEvents() {
@@ -275,18 +294,20 @@ void DrmOutput::readEvents() {
     events.page_flip_handler = [](int, unsigned, unsigned, unsigned, void *self) { static_cast<DrmOutput *>(self)->m_flipped = true; };
     m_flipped = false;
     if (drmHandleEvent(m_card, &events) != 0) {
-        lose(errno);
+        lose(m_display.monitor.name, reason(errno));
     } else if (m_flipped) {
         m_late.stop();
         emit shown();
     }
 }
 
-void DrmOutput::lose(int error) {
-    const QString name = m_display.monitor.name;
+void DrmOutput::lose(const QString &name, const QString &why) {
     stop();
     refresh();
-    for (const Monitor &monitor : std::as_const(m_monitors))
-        if (monitor.name == name)
-            emit failed(reason(error));
+    for (const Monitor &monitor : std::as_const(m_monitors)) {
+        if (monitor.name == name) {
+            emit failed(why);
+            return;
+        }
+    }
 }

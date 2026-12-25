@@ -46,14 +46,15 @@ private:
     void refresh();
     bool makeBuffer(Buffer &buffer);
     bool setMode();
+    void flip();
     void readEvents();
     // Something went wrong while drawing. Being unplugged isn't a failure.
-    void lose(int error);
+    void lose(const QString &name, const QString &why);
 
     udev *m_udev = nullptr;
     udev_monitor *m_events = nullptr;
     std::unique_ptr<QSocketNotifier> m_plugged, m_flips;
-    QTimer m_settle, m_late;
+    QTimer m_settle, m_late, m_again;
     QList<Display> m_displays;
     QList<Monitor> m_monitors;
 
@@ -61,5 +62,7 @@ private:
     Display m_display; // the one being drawn on
     Buffer m_buffers[2];
     int m_front = 0;
+    int m_tries = 0;
+    QImage m_frame; // the last one
     bool m_flipped = false;
 };

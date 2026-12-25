@@ -52,6 +52,7 @@ private:
     QPointer<Output> m_output;
     QPointer<QQuickItem> m_stage;
     QString m_display;
+    int m_session = 0; // counts the displays
     bool m_complete = false;
     bool m_changed = false; // since the last frame
     bool m_busy = false;    // a frame is on its way

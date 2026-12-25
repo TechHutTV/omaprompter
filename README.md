@@ -95,7 +95,7 @@ The Elgato Prompter is a DisplayLink display of 1024 × 600. The app draws on it
 To set it up:
 
 1. Install the driver, `evdi-dkms` and `displaylink`, from the AUR. `evdi-dkms` also needs the headers for your kernel, such as `linux-omarchy-headers`.
-2. Unplug the Prompter and install [the udev rule](#the-udev-rule).
+2. With the Prompter unplugged, install [the udev rule](#the-udev-rule), then restart the computer.
 3. Plug it in and choose "Elgato Prom." under **Monitor**, if it isn't chosen already. It shows text the right way round, so leave the mirroring off.
 
 There is no window on the Prompter, so its keys work in the editor's window instead. While another app has the keyboard, use [keybindings](#keybindings-and-the-command-line). If you close the editor, opening Teleprompter again brings it back.
@@ -118,11 +118,10 @@ What it says:
 | `TAG-="uaccess"`, `TAG-="master-of-seat"` | Keeps the login manager from giving them back |
 | `MODE`, `RUN` | Closes them to everyone, then opens them to you |
 
-It covers **every** DisplayLink display, so a DisplayLink dock or monitor will stay dark on the desktop while the rule is installed. To undo it, unplug the Prompter, then:
+It covers **every** DisplayLink display, so a DisplayLink dock or monitor will stay dark on the desktop while the rule is installed. To undo it, remove the rule and restart the computer, which gives every one of them back to the desktop:
 
 ```sh
 sudo rm /etc/udev/rules.d/72-teleprompter.rules
-sudo udevadm control --reload
 ```
 
 ## Development

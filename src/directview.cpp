@@ -39,6 +39,7 @@ void DirectView::setDisplay(const QString &display) {
     if (display == m_display)
         return;
     stop();
+    ++m_session;
     m_display = display;
     start();
     emit displayChanged();
@@ -82,12 +83,16 @@ bool DirectView::prepare(const QSize &size) {
         if (!m_control->initialize())
             return false;
         m_target = std::make_unique<QOpenGLFramebufferObject>(size);
+        if (!m_target->isValid())
+            return false;
         auto target = QQuickRenderTarget::fromOpenGLTexture(m_target->texture(), size);
         // OpenGL reads from the bottom up.
         target.setMirrorVertically(true);
         m_window->setRenderTarget(target);
     } else if (api == QSGRendererInterface::Software) {
         m_frame = QImage(size, QImage::Format_RGB32);
+        if (m_frame.isNull())
+            return false;
         m_window->setRenderTarget(QQuickRenderTarget::fromPaintDevice(&m_frame));
     } else {
         return false;
@@ -146,6 +151,10 @@ void DirectView::draw() {
 
 void DirectView::fail(const QString &why) {
     stop();
-    // Later, since this can be on the way to showing the script.
-    QMetaObject::invokeMethod(this, [this, why] { emit failed(why); }, Qt::QueuedConnection);
+    // Later, since this can be on the way to showing the script. By then it may
+    // be on another display, which this says nothing about.
+    QMetaObject::invokeMethod(this, [this, why, session = m_session] {
+        if (session == m_session)
+            emit failed(why);
+    }, Qt::QueuedConnection);
 }
