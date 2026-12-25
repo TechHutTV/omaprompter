@@ -17,7 +17,7 @@ double hertzOf(double mel) {
 
 } // namespace
 
-SoundBands::SoundBands() {
+SoundBands::SoundBands(int bands) : m_bands(bands) {
     for (int i = 0; i < window; ++i)
         m_window[i] = float(.5 - .5 * std::cos(2 * pi * i / window));
     for (int i = 0; i < size / 2; ++i)
@@ -66,11 +66,11 @@ SoundBands::Frame SoundBands::measure(int start) const {
     transform(values);
 
     Frame frame;
-    for (int band = 0; band < bands; ++band) {
+    for (const Band &band : m_bands) {
         float sum = 0;
-        for (size_t i = 0; i < m_bands[band].weights.size(); ++i)
-            sum += std::norm(values[m_bands[band].first + i]) * m_bands[band].weights[i];
-        frame[band] = std::log(sum + 0x1p-24f);
+        for (size_t i = 0; i < band.weights.size(); ++i)
+            sum += std::norm(values[band.first + i]) * band.weights[i];
+        frame.push_back(std::log(sum + 0x1p-24f));
     }
     return frame;
 }

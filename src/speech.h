@@ -33,6 +33,6 @@ private:
     Listener *m_listener;
     // Counts the starts, so words still on their way from the last one are dropped.
     int m_session = 0;
-    // The model takes a few hundred megabytes, which it gives back after a while.
+    // The model takes hundreds of megabytes, which it gives back after a while.
     QTimer m_rest;
 };

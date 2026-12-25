@@ -3,10 +3,19 @@
 #include <QAudioDevice>
 #include <QAudioFormat>
 #include <QMediaDevices>
+#include <chrono>
 #include <exception>
 
 #include "recogniser.h"
 #include "soundbands.h"
+
+namespace {
+
+qint64 now() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+} // namespace
 
 // The part of Speech that lives in its thread.
 class Listener : public QObject {
@@ -31,10 +40,12 @@ public:
                 m_recogniser->reset();
             }
         } catch (const std::exception &error) {
-            fail(error);
+            fail(QString::fromUtf8(error.what()));
         }
+        m_began = now();
     }
-    void accept(const QByteArray &sound) {
+    // Sound, and when it was heard.
+    void accept(const QByteArray &sound, qint64 when) {
         if (!m_recogniser)
             return;
         // Pieces of sound may end in the middle of a sample.
@@ -44,9 +55,13 @@ public:
             if (m_recogniser->accept(reinterpret_cast<const float *>(m_rest.constData()), count))
                 emit heard(m_session, m_recogniser->words(), m_recogniser->total());
         } catch (const std::exception &error) {
-            fail(error);
+            fail(QString::fromUtf8(error.what()));
         }
         m_rest.remove(0, count * qsizetype(sizeof(float)));
+        // It catches up with what was said while the model was read. One that
+        // is still behind after that only falls further back.
+        if (m_recogniser && now() - when > 3000 && now() - m_began > 10000)
+            fail(tr("this computer is too slow for the speech model"));
     }
     void forget() { m_recogniser.reset(); }
 
@@ -56,15 +71,16 @@ signals:
     void failed(int session, const QString &why);
 
 private:
-    void fail(const std::exception &error) {
+    void fail(const QString &why) {
         m_recogniser.reset();
-        emit failed(m_session, QString::fromUtf8(error.what()));
+        emit failed(m_session, why);
     }
 
     std::unique_ptr<Recogniser> m_recogniser;
     QString m_model;
     QByteArray m_rest;
     int m_session = 0;
+    qint64 m_began = 0;
 };
 
 Speech::Speech(QObject *parent) : Ear(parent), m_listener(new Listener) {
@@ -126,7 +142,7 @@ void Speech::open(const QString &model) {
         return;
     }
     connect(sound, &QIODevice::readyRead, this, [this, sound] {
-        QMetaObject::invokeMethod(m_listener, [listener = m_listener, some = sound->readAll()] { listener->accept(some); });
+        QMetaObject::invokeMethod(m_listener, [listener = m_listener, some = sound->readAll(), when = now()] { listener->accept(some, when); });
     });
     emit opened();
 }

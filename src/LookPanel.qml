@@ -67,7 +67,37 @@ ColumnLayout {
         color: Qt.alpha(theme.foreground, .65)
         text: voice.microphone !== "" ? qsTr("Listening to %1").arg(voice.microphone)
             : voiceModel.ready ? qsTr("The text moves as you read aloud, in English. The microphone is on while the script plays, and what you say stays on this computer.")
-            : qsTr("This needs a speech model for English. Until it is here, the script scrolls at the set speed.")
+            : qsTr("This needs a speech model, which comes from huggingface.co. Until it is here, the script scrolls at the set speed.")
+    }
+    ChoiceBox {
+        objectName: "voiceModelBox"
+        Layout.fillWidth: true
+        visible: settings.values.followVoice
+        enabled: !voiceModel.downloading
+        model: voiceModel.list
+        currentIndex: voiceModel.index
+        displayText: panel.speechModel(voiceModel.list[currentIndex])
+        onActivated: index => settings.set("voiceModel", voiceModel.list[index].id)
+        delegate: ItemDelegate {
+            required property var modelData
+            width: ListView.view.width
+            text: panel.speechModel(modelData)
+        }
+        Accessible.name: qsTr("Speech model")
+    }
+    function speechModel(entry) {
+        if (!entry)
+            return ""
+        return entry.recommended ? qsTr("%1 (recommended)").arg(entry.name) : entry.name
+    }
+    Label {
+        Layout.fillWidth: true
+        Layout.topMargin: -8
+        visible: settings.values.followVoice
+        wrapMode: Text.Wrap
+        color: Qt.alpha(theme.foreground, .65)
+        text: settings.values.voiceModel === "nemotron" ? qsTr("Hears words more accurately, but needs a fast computer.")
+                                                        : qsTr("Quick, and light enough for any computer.")
     }
     RowLayout {
         Layout.fillWidth: true
@@ -82,9 +112,23 @@ ColumnLayout {
         ActionButton {
             objectName: "voiceButton"
             Layout.fillWidth: !voiceModel.downloading
-            text: voiceModel.downloading ? qsTr("Cancel") : qsTr("Download, %1 MB").arg(panel.number(voiceModel.megabytes))
+            text: voiceModel.downloading ? qsTr("Cancel") : qsTr("Download %1, %2 MB").arg(voiceModel.name).arg(panel.number(voiceModel.megabytes))
             onClicked: voiceModel.downloading ? voiceModel.cancel() : voiceModel.download()
         }
+    }
+    SettingSlider {
+        visible: settings.values.followVoice
+        label: qsTr("Text ahead of your voice")
+        key: "voiceLead"
+        from: -1; to: 2; step: .25
+        shown: qsTr("%1 lines").arg(panel.number(settings.values.voiceLead, 2))
+    }
+    SettingSlider {
+        label: qsTr("Speed")
+        key: "speed"
+        from: 40; to: 400; step: 5
+        enabled: !voice.following
+        shown: enabled ? qsTr("%Ln words a minute", "", settings.values.speed) : qsTr("Set by your voice")
     }
     SettingSlider {
         label: qsTr("Countdown")

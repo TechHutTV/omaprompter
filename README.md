@@ -51,7 +51,7 @@ These work on the prompter, and in the editor's window after you press Esc:
 | --- | --- |
 | Space | Play or pause |
 | Up / Down | Back or forward a line (the mouse wheel does the same) |
-| Left / Right | Slower or faster |
+| Left / Right | Slower or faster, or while it follows your voice, less or more ahead of it |
 | Page Up / Page Down | Previous or next section |
 | Home | Back to the top |
 | Backspace | Back to where you were before the last jump |
@@ -93,7 +93,12 @@ o.bind("SUPER + SHIFT + F9", "Teleprompter follows my voice or not", "teleprompt
 
 ## Following your voice
 
-Turn on **Follow my voice** under **Scrolling**, or press V. The first time, it asks to download a speech model of 137 MB.
+Turn on **Follow my voice** under **Scrolling**, or press V. It needs a speech model, which you choose there and download once:
+
+| Model | Download | |
+| --- | --- | --- |
+| [NVIDIA FastConformer](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/stt_en_fastconformer_hybrid_large_streaming_80ms) (recommended) | 137 MB | Quick, and light enough for any computer |
+| [NVIDIA Nemotron Speech](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) | 662 MB | Hears words more accurately, but needs a fast computer |
 
 From then on the script keeps to the words you say instead of the clock:
 
@@ -103,11 +108,13 @@ From then on the script keeps to the words you say instead of the clock:
 - After the last word the script stops by itself.
 - The keys still work. If you move the script by hand, it listens for you from there.
 
-The set speed still decides the time left on screen. It only understands English, and it follows numbers written as digits less well, since it hears them as words. If it loses you, press V to scroll at the set speed.
+**Text ahead of your voice** sets how far ahead of the words you say the text is, from a line behind to two lines ahead. Change it if the text runs away from you or lags behind.
+
+Your voice sets the speed then, so **Speed** only decides the time left on screen. Both models only understand English, and the text follows numbers written as digits less well, since they are heard as words. If it loses you, press V to scroll at the set speed.
 
 It uses the desktop's default microphone, which is on only while a script plays or counts down. What you say is turned into words on this computer, and neither the sound nor the words are saved or sent anywhere. The only thing it goes online for is the model, when you click **Download**.
 
-The model is NVIDIA's [streaming FastConformer](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/stt_en_fastconformer_hybrid_large_streaming_80ms), [converted for ONNX Runtime](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-80ms-int8). It has NVIDIA's own terms, and is neither in this repository nor in the package. It is kept in `~/.local/share/teleprompter/voice`; delete that folder to remove it.
+The models come from huggingface.co, converted for ONNX Runtime ([FastConformer](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-80ms-int8), [Nemotron](https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-160ms-int8-2026-04-25)). They have NVIDIA's own terms, and are neither in this repository nor in the package. They are kept in `~/.local/share/teleprompter/voice`, each in a folder of its own; delete one to remove it.
 
 ## Elgato Prompter
 

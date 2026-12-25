@@ -38,6 +38,8 @@ App::App(const Places &places, std::unique_ptr<FilePicker> given, std::unique_pt
     connect(&library, &Library::failed, this, &App::notice);
     connect(&settings, &Settings::failed, this, &App::notice);
     connect(&keepAwake, &KeepAwake::failed, this, &App::notice);
+    connect(&settings, &Settings::changed, this, [this] { voiceModel.choose(settings.value("voiceModel").toString()); });
+    voiceModel.choose(settings.value("voiceModel").toString());
     connect(&voiceModel, &VoiceModel::failed, this, &App::notice);
     connect(&voice, &Voice::failed, this, &App::notice);
 }

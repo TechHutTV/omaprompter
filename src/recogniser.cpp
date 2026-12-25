@@ -29,7 +29,8 @@ struct Recogniser::Model {
     int window = 0, shift = 0, blank = 0, width = 0;
     std::vector<int64_t> heardShape, soundShape, predictedShape;
 
-    SoundBands bands;
+    SoundBands bands{0};
+    int bandCount = 0;
     // What the encoder and the predictor remember between runs.
     std::vector<Ort::Value> encoded, predicted;
     Ort::Value prediction{nullptr};
@@ -65,6 +66,10 @@ struct Recogniser::Model {
         if (encoder.GetInputCount() != 5 || encoder.GetOutputCount() != 5 || predictor.GetInputCount() != 4
             || predictor.GetOutputCount() != 4 || joiner.GetInputCount() != 2)
             throw std::runtime_error("not the kind of speech model this app knows");
+        const auto sound = encoder.GetInputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape(); // 1, bands, frames
+        bandCount = sound.size() == 3 ? int(sound[1]) : 0;
+        if (bandCount <= 0)
+            throw std::runtime_error("the speech model doesn't say which sound it needs");
 
         QFile list(folder + "/tokens.txt");
         if (!list.open(QIODevice::ReadOnly))
@@ -98,7 +103,7 @@ struct Recogniser::Model {
     }
 
     void reset() {
-        bands = {};
+        bands = SoundBands(bandCount);
         words.clear();
         total = 0;
         encoded.clear();
@@ -126,13 +131,13 @@ struct Recogniser::Model {
 
     // One window of sound, which is a little longer than the steps it adds.
     bool listen() {
-        std::vector<float> sound(size_t(window) * SoundBands::bands);
+        std::vector<float> sound(size_t(window) * bandCount);
         for (int i = 0; i < window; ++i)
-            for (int band = 0; band < SoundBands::bands; ++band)
+            for (int band = 0; band < bandCount; ++band)
                 sound[size_t(band) * window + i] = bands.frames()[i][band];
         bands.drop(shift);
 
-        const std::array<int64_t, 3> shape{1, SoundBands::bands, window};
+        const std::array<int64_t, 3> shape{1, bandCount, window};
         std::vector<Ort::Value> inputs;
         inputs.push_back(Ort::Value::CreateTensor(memory, sound.data(), sound.size(), shape.data(), shape.size()));
         inputs.push_back(single<int64_t>(window, {1}));

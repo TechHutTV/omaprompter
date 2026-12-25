@@ -7,13 +7,20 @@ Item {
 
     property bool active: true
 
+    // A voice sets its own speed, and what is left is how far ahead of it to be.
+    function pace(by) {
+        if (voice.following)
+            settings.set("voiceLead", settings.values.voiceLead + by * .25)
+        else
+            prompter.faster(by * 5)
+    }
     function size(by) { settings.set("textSize", settings.values.textSize + by) }
 
     Shortcut { sequence: "Space"; enabled: keys.active; autoRepeat: false; onActivated: prompter.toggle() }
     Shortcut { sequence: "Up"; enabled: keys.active; onActivated: prompter.nudge(-1) }
     Shortcut { sequence: "Down"; enabled: keys.active; onActivated: prompter.nudge(1) }
-    Shortcut { sequence: "Left"; enabled: keys.active; onActivated: prompter.faster(-5) }
-    Shortcut { sequence: "Right"; enabled: keys.active; onActivated: prompter.faster(5) }
+    Shortcut { sequence: "Left"; enabled: keys.active; onActivated: keys.pace(-1) }
+    Shortcut { sequence: "Right"; enabled: keys.active; onActivated: keys.pace(1) }
     Shortcut {
         sequence: "PgDown"
         enabled: keys.active

@@ -375,12 +375,6 @@ ApplicationWindow {
                         onActivated: index => prompter.goToSection(index)
                         Accessible.name: qsTr("Section")
                     }
-                    SettingSlider {
-                        label: qsTr("Speed")
-                        key: "speed"
-                        from: 40; to: 400; step: 5
-                        shown: qsTr("%Ln words a minute", "", settings.values.speed)
-                    }
                 }
 
                 Rectangle {
@@ -537,7 +531,8 @@ ApplicationWindow {
                 rows: [
                     ["Space", qsTr("Play or pause")],
                     ["Up  Down", qsTr("Back or forward a line")],
-                    ["Left  Right", qsTr("Slower or faster")],
+                    ["Left  Right", voice.following ? qsTr("Text less or more ahead of your voice")
+                                                    : qsTr("Slower or faster")],
                     ["PgUp  PgDn", settings.values.pageKeys === "play" ? qsTr("Step back, or play and pause")
                                                                        : qsTr("Previous or next section")],
                     ["Home", qsTr("Back to the top")],

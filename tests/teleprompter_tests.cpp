@@ -119,8 +119,9 @@ private:
 // Stands in for a microphone and someone reading aloud into it.
 class FakeEar : public Ear {
 public:
-    void start(const QString &) override {
+    void start(const QString &with) override {
         on = true;
+        model = with;
         ++starts;
         said.clear();
     }
@@ -134,13 +135,16 @@ public:
     }
     bool on = false;
     int starts = 0;
+    QString model;
     QStringList said;
 };
 
-// Files with the names and sizes of the speech model's, and nothing in them.
-bool pretendVoiceModel(const QString &folder) {
+// Files with the names and sizes of a speech model's, and nothing in them.
+bool pretendVoiceModel(const QString &voice, int which = 0) {
+    const auto source = VoiceModel::all()[which];
+    const QString folder = voice + '/' + source.id;
     bool made = QDir().mkpath(folder);
-    for (const auto &file : VoiceModel::english().files) {
+    for (const auto &file : source.files) {
         QFile empty(folder + '/' + file.name);
         made = made && empty.open(QIODevice::WriteOnly) && empty.resize(file.size);
     }
@@ -1277,7 +1281,7 @@ private slots:
         std::vector<float> sound(4000);
         for (int i = 0; i < 4000; ++i)
             sound[i] = float(.3 * std::sin(2 * M_PI * 440 * i / 16000) + .1 * std::sin(2 * M_PI * 3000 * i / 16000));
-        SoundBands bands;
+        SoundBands bands(80);
         // In pieces, as a microphone gives them.
         for (int i = 0; i < 4000; i += 777)
             bands.accept(sound.data() + i, std::min(777, 4000 - i));
@@ -1373,6 +1377,40 @@ private slots:
         aloud.wait(1500);
         QVERIFY(!aloud.prompter.playing());
         QVERIFY(!aloud.ear.on);
+    }
+
+    void theReaderDecidesHowFarAheadTheTextIs() {
+        // Without anything in between, more lead is that much more text gone by.
+        const auto offset = [](double lead) {
+            ReadingAloud aloud(verses());
+            aloud.settings.set("voiceLead", lead);
+            aloud.prompter.play();
+            aloud.read(spoken(0, 5));
+            aloud.wait(5000);
+            return aloud.prompter.position() / aloud.prompter.lineHeight();
+        };
+        const double middle = offset(0);
+        QVERIFY(std::abs(offset(1) - middle - 1) < .05);
+        QVERIFY(std::abs(offset(-1) - middle + 1) < .05);
+
+        // Even the most of it doesn't lose the last line, or the place in a pause.
+        ReadingAloud aloud(verses(0, 3));
+        aloud.settings.set("voiceLead", 2);
+        aloud.prompter.play();
+        aloud.read(spoken(0, 2) + " mirror number orange pencil");
+        const int at = aloud.voice.follower().at();
+        QCOMPARE(at, 16);
+        aloud.wait(10000);
+        QVERIFY(aloud.prompter.playing());
+        aloud.prompter.pause();
+        aloud.wait(1000);
+        // Not even with larger text.
+        aloud.settings.set("textSize", 5);
+        aloud.prompter.play();
+        QCOMPARE(aloud.voice.follower().at(), at);
+        aloud.read("quarter ribbon");
+        aloud.wait(1500);
+        QVERIFY(!aloud.prompter.playing());
     }
 
     void theEndWaitsForTheLastWords() {
@@ -1494,24 +1532,26 @@ private slots:
         QVERIFY(QDir(dir.path()).mkpath("from"));
         QVERIFY(write(dir.filePath("from/a"), small) && write(dir.filePath("from/b"), large));
         const QUrl url = QUrl::fromLocalFile(dir.filePath("from/"));
-        const QString folder = dir.filePath("voice/en");
+        const QString voice = dir.filePath("voice"), folder = dir.filePath("voice/en");
+        const auto from = [&](const QList<VoiceModel::File> &files) { return VoiceModel::Source{"en", "English", url, files}; };
         const VoiceModel::File a{"a", small.size(), sha(small)}, b{"b", large.size(), sha(large)};
 
         // Files that aren't what they should be are not kept, and those that are stay.
         for (const auto &wrong : {VoiceModel::File{"b", large.size(), sha(small)}, {"b", large.size() - 1, b.sha256},
                                   {"b", large.size() + 1, b.sha256}, {"missing", 5, b.sha256}}) {
-            VoiceModel model(folder, {url, {a, wrong}});
+            VoiceModel model(voice, {from({a, wrong})});
             QSignalSpy failed(&model, &VoiceModel::failed);
             model.download();
             QVERIFY(model.downloading());
             QTRY_COMPARE(failed.size(), 1);
+            QVERIFY(failed[0][0].toString().contains("English"));
             QVERIFY(!model.ready());
             QVERIFY(!model.downloading());
             QCOMPARE(QDir(folder).entryList(QDir::Files | QDir::Hidden), QStringList{"a"});
         }
 
         QVERIFY(QFile::remove(dir.filePath("from/a")));
-        VoiceModel model(folder, {url, {a, b}});
+        VoiceModel model(voice, {from({a, b}), {"other", "Other", url, {b}}});
         QVERIFY(!model.ready());
         QCOMPARE(model.megabytes(), 1);
         QSignalSpy failed(&model, &VoiceModel::failed);
@@ -1525,8 +1565,80 @@ private slots:
         QTRY_VERIFY(model.ready());
         QCOMPARE(model.progress(), 1.0);
         QCOMPARE(contents(folder + "/b"), large);
-        QVERIFY(VoiceModel(folder, {url, {a, b}}).ready());
+        QVERIFY(VoiceModel(voice, {from({a, b})}).ready());
         QCOMPARE(failed.size(), 0);
+
+        // Another one has files of its own, and leaves the first where it is.
+        model.choose("no such model");
+        QCOMPARE(model.name(), QString("English"));
+        model.choose("other");
+        QCOMPARE(model.name(), QString("Other"));
+        QVERIFY(!model.ready());
+        model.download();
+        // Choosing in the middle of a download ends it.
+        model.choose("en");
+        QVERIFY(!model.downloading());
+        QVERIFY(model.ready());
+        const QVariantList list = model.list();
+        QCOMPARE(list.size(), 2);
+        QVERIFY(list[0].toMap()["recommended"].toBool() && !list[1].toMap()["recommended"].toBool());
+        QVERIFY(list[0].toMap()["ready"].toBool() && !list[1].toMap()["ready"].toBool());
+        QCOMPARE(failed.size(), 0);
+    }
+
+    void theSpeechModelIsAChoice() {
+        auto owned = std::make_unique<FakeEar>();
+        FakeEar &ear = *owned;
+        Desk desk({{"A.md", verses().toUtf8()}}, nullptr, std::move(owned));
+        QVERIFY(desk.ready());
+        App &app = *desk.app;
+        const QString voice = desk.dir.filePath("voice");
+        QVERIFY(pretendVoiceModel(voice, 0));
+        app.settings.set("countdown", 0);
+        app.settings.set("followVoice", true);
+        // It says which one it would get, and which one to pick.
+        app.settings.set("voiceModel", "nemotron");
+        auto *button = item(desk.window->contentItem(), "voiceButton");
+        auto *box = item(desk.window->contentItem(), "voiceModelBox");
+        QVERIFY(button->isVisible() && box->isVisible());
+        QVERIFY(button->property("text").toString().contains("Nemotron"));
+        QVERIFY(button->property("text").toString().contains("662"));
+        QCOMPARE(box->property("displayText").toString(), QString("NVIDIA Nemotron Speech"));
+        app.settings.set("voiceModel", "fastconformer");
+        QCOMPARE(box->property("displayText").toString(), QString("NVIDIA FastConformer (recommended)"));
+        QVERIFY(!button->isVisible());
+        // The speed is up to the voice then, so neither the slider nor the keys change it.
+        auto *speed = item(desk.window->contentItem(), "speedSlider");
+        QVERIFY(!speed->isEnabled());
+        item(desk.window->contentItem(), "preview")->forceActiveFocus();
+        QTest::keyClick(desk.window, Qt::Key_Right);
+        QCOMPARE(app.settings.value("speed").toDouble(), 140.0);
+        QCOMPARE(app.settings.value("voiceLead").toDouble(), .5);
+        QTest::keyClick(desk.window, Qt::Key_Left);
+        QCOMPARE(app.settings.value("voiceLead").toDouble(), .25);
+        app.settings.set("voiceModel", "nemotron");
+        QVERIFY(speed->isEnabled());
+        QTest::keyClick(desk.window, Qt::Key_Right);
+        QCOMPARE(app.settings.value("speed").toDouble(), 145.0);
+        app.settings.set("voiceModel", "fastconformer");
+        app.prompter.play();
+        QCOMPARE(ear.model, voice + "/fastconformer");
+        // Changed in the middle of a reading, the new one takes over, or the
+        // set speed does when that one isn't here.
+        app.settings.set("voiceModel", "nemotron");
+        QVERIFY(!ear.on);
+        QVERIFY(app.prompter.playing());
+        app.settings.set("voiceModel", "fastconformer");
+        QVERIFY(ear.on);
+        app.settings.set("voiceModel", "a stranger");
+        QCOMPARE(app.settings.value("voiceModel").toString(), QString("fastconformer"));
+        // It isn't part of the look.
+        QVERIFY(pretendVoiceModel(voice, 1));
+        app.settings.set("voiceModel", "nemotron");
+        QCOMPARE(ear.model, voice + "/nemotron");
+        app.settings.reset();
+        QCOMPARE(app.settings.value("voiceModel").toString(), QString("nemotron"));
+        QVERIFY(!ear.on);
     }
 
     // Theme and language

@@ -5,8 +5,8 @@
 #include <memory>
 
 // Writes down English speech as it is said, a fraction of a second behind.
-// Runs NVIDIA's streaming FastConformer with ONNX Runtime, on this computer.
-// It isn't tied to a thread, but takes one call at a time.
+// Runs NVIDIA's streaming models with ONNX Runtime, on this computer. It isn't
+// tied to a thread, but takes one call at a time.
 class Recogniser {
 public:
     // From a VoiceModel's folder. Throws std::exception when it can't be read.
