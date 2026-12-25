@@ -30,4 +30,5 @@ Item {
     Shortcut { sequences: ["+", "="]; enabled: keys.active; onActivated: keys.size(1) }
     Shortcut { sequence: "-"; enabled: keys.active; onActivated: keys.size(-1) }
     Shortcut { sequence: "M"; enabled: keys.active; autoRepeat: false; onActivated: settings.toggle("mirrorHorizontal") }
+    Shortcut { sequence: "V"; enabled: keys.active; autoRepeat: false; onActivated: settings.toggle("followVoice") }
 }

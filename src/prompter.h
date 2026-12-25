@@ -5,6 +5,7 @@
 #include <QTimer>
 #include <QVariantList>
 #include <functional>
+#include <optional>
 
 #include "promptlayout.h"
 
@@ -49,10 +50,13 @@ public:
     QSizeF stage() const { return m_stage; }
     void setStage(const QSizeF &stage);
 
+    const QString &text() const { return m_text; }
     const PromptLayout &layout() const { return m_layout; }
     // The place in the text that is on the reading line right now, in pixels
     // from its top. Views call this once a frame.
     double offset() const;
+    // The same without the easing: where a jump is going.
+    double position() const;
     // Whether the offset is changing, so views keep drawing.
     bool moving() const;
     // Where the text's top left corner goes on a stage, for the offset now.
@@ -79,8 +83,15 @@ public:
     Q_INVOKABLE void goBack();
     Q_INVOKABLE void faster(double by = 5);
 
+    // Pixels a second to scroll at instead of the set speed, or nothing to go
+    // back to that.
+    void setPace(std::optional<double> pace);
+    // Eases to a place, in pixels from the top, without it counting as moved by hand.
+    void glideTo(double y) { moveTo(y, false); }
+
     // Milliseconds; tests put their own clock here.
     void setClock(std::function<qint64()> clock) { m_clock = std::move(clock); }
+    qint64 now() const { return m_clock(); }
     // Catches up with the clock: stops at the end, and refreshes what's shown.
     void tick();
 
@@ -90,11 +101,12 @@ signals:
     void shownChanged();
     void positionChanged();
     void layoutChanged();
+    // The script went elsewhere because someone said so.
+    void movedByHand();
     // Views draw again.
     void moved();
 
 private:
-    double position() const; // without the easing
     double speed() const;    // pixels a second
     void settle();           // makes the position now the one to count from
     void moveTo(double y, bool byHand);
@@ -114,7 +126,8 @@ private:
     qint64 m_baseTime = 0;
     double m_glide = 0;     // what is left of a jump, eased away from m_glideTime
     qint64 m_glideTime = 0;
-    double m_speed = 0;
+    double m_speed = 0;     // words a minute
+    std::optional<double> m_pace;
     double m_return = -1;   // a place in the script
     qint64 m_lastByHand = 0;
     bool m_playing = false;

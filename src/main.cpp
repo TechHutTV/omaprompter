@@ -22,6 +22,7 @@
 #include "app.h"
 #include "cli.h"
 #include "drmoutput.h"
+#include "speech.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -96,7 +97,7 @@ int main(int argc, char *argv[]) {
             fprintf(stderr, "Couldn't make a folder for the screenshot: %s\n", qPrintable(copy.errorString()));
             return 1;
         }
-        places = {copy.filePath("settings.json"), copy.filePath("scripts")};
+        places = {copy.filePath("settings.json"), copy.filePath("scripts"), {}};
         QDir().mkpath(places.library);
         QList<std::pair<QString, QString>> files;
         if (QFile::exists(Settings::defaultFile()))
@@ -114,8 +115,9 @@ int main(int argc, char *argv[]) {
     }
 
     Theme theme;
-    // Screenshots stay off the prompter, which may be in use.
-    App teleprompter(places, nullptr, look ? nullptr : std::make_unique<DrmOutput>());
+    // Screenshots stay off the prompter and the microphone, which may be in use.
+    App teleprompter(places, nullptr, look ? nullptr : std::make_unique<DrmOutput>(),
+                     look ? nullptr : std::make_unique<Speech>());
 
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);

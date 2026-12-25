@@ -1,0 +1,62 @@
+#pragma once
+
+#include <QList>
+#include <QObject>
+#include <QPair>
+#include <QTimer>
+
+#include "follower.h"
+
+class Ear;
+class Prompter;
+class Settings;
+class VoiceModel;
+
+// Moves the script along with whoever reads it, while the setting asks for it.
+// It listens only while the script plays or counts down to it.
+class Voice : public QObject {
+    Q_OBJECT
+    // The one that is on, or nothing while none is.
+    Q_PROPERTY(QString microphone READ microphone NOTIFY changed)
+
+public:
+    // Without an ear, scripts only scroll by themselves.
+    Voice(Settings *settings, Prompter *prompter, VoiceModel *model, Ear *ear, QObject *parent = nullptr);
+
+    bool listening() const { return m_listening; }
+    QString microphone() const;
+    const Follower &follower() const { return m_follower; }
+
+    // Gives the script the speed that takes it to the reader. Runs by itself
+    // many times a second; tests with a clock of their own call it.
+    void steer();
+
+signals:
+    void changed();
+    void failed(const QString &message);
+
+private:
+    void update();
+    void begin();
+    void end();
+    void hear(const QStringList &words, int total);
+    // Looks for the reader where the script is now, rather than where they were.
+    void lookHere();
+    double place() const; // where the script should be, in pixels from its top
+
+    Settings *m_settings;
+    Prompter *m_prompter;
+    VoiceModel *m_model;
+    Ear *m_ear;
+    Follower m_follower;
+    QString m_script;
+    bool m_listening = false;
+    // Words heard, and how many of them were said before the script was moved by hand.
+    int m_total = 0, m_old = 0;
+
+    // The places of the last few seconds and when the reader was there.
+    QList<QPair<qint64, double>> m_path;
+    qint64 m_lastWord = 0, m_lastSteer = 0;
+    double m_speed = 0; // pixels a second
+    QTimer m_steering;
+};

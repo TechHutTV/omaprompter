@@ -57,6 +57,35 @@ ColumnLayout {
     SettingSwitch { label: qsTr("Mirror top to bottom"); key: "mirrorVertical" }
 
     Heading { text: qsTr("Scrolling") }
+    SettingSwitch { label: qsTr("Follow my voice"); key: "followVoice" }
+    Label {
+        objectName: "voiceHint"
+        Layout.fillWidth: true
+        Layout.topMargin: -8
+        visible: settings.values.followVoice
+        wrapMode: Text.Wrap
+        color: Qt.alpha(theme.foreground, .65)
+        text: voice.microphone !== "" ? qsTr("Listening to %1").arg(voice.microphone)
+            : voiceModel.ready ? qsTr("The text moves as you read aloud, in English. The microphone is on while the script plays, and what you say stays on this computer.")
+            : qsTr("This needs a speech model for English. Until it is here, the script scrolls at the set speed.")
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        visible: settings.values.followVoice && !voiceModel.ready
+        spacing: 12
+        ProgressBar {
+            Layout.fillWidth: true
+            visible: voiceModel.downloading
+            value: voiceModel.progress
+            Accessible.name: qsTr("Download")
+        }
+        ActionButton {
+            objectName: "voiceButton"
+            Layout.fillWidth: !voiceModel.downloading
+            text: voiceModel.downloading ? qsTr("Cancel") : qsTr("Download, %1 MB").arg(panel.number(voiceModel.megabytes))
+            onClicked: voiceModel.downloading ? voiceModel.cancel() : voiceModel.download()
+        }
+    }
     SettingSlider {
         label: qsTr("Countdown")
         key: "countdown"

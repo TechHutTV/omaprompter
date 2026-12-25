@@ -544,6 +544,7 @@ ApplicationWindow {
                     ["Backspace", qsTr("Back to before the last jump")],
                     ["+  -", qsTr("Larger or smaller text")],
                     ["M", qsTr("Mirror left to right")],
+                    ["V", qsTr("Follow my voice")],
                     ["Esc", qsTr("Take off the prompter")]
                 ]
             }

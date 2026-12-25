@@ -55,6 +55,7 @@ QVariantMap Settings::defaults() {
         {"mirrorVertical", false},
         {"countdown", 3.0},
         {"speed", 140.0},
+        {"followVoice", false},
         {"pageKeys", QStringLiteral("sections")},
         {"monitor", QVariantMap()},
         {"lastScript", QString()},
