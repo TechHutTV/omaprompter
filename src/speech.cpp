@@ -85,6 +85,7 @@ Speech::Speech(QObject *parent) : Ear(parent), m_listener(new Listener) {
     m_rest.setSingleShot(true);
     m_rest.setInterval(5 * 60 * 1000);
     connect(&m_rest, &QTimer::timeout, m_listener, &Listener::forget);
+    m_thread.start();
 }
 
 Speech::~Speech() {
@@ -96,7 +97,6 @@ Speech::~Speech() {
 void Speech::start(const QString &model) {
     stop();
     m_rest.stop();
-    m_thread.start();
     QMetaObject::invokeMethod(m_listener, [listener = m_listener, session = m_session, model] { listener->look(session, model); });
 }
 

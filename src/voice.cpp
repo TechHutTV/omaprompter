@@ -82,9 +82,9 @@ void Voice::lookHere() {
         m_script = m_prompter->text();
         m_follower.setScript(m_script);
     }
-    m_old = m_total;
+    m_old = m_found = m_total;
     m_path.clear();
-    m_lastWord = m_prompter->now();
+    m_lastFound = m_lastHeard = m_prompter->now();
 
     // The line in the middle of the reading line, from its first word, unless
     // the reader was in it already.
@@ -104,14 +104,16 @@ void Voice::hear(const QStringList &words, int total) {
     if (!m_listening)
         return;
     m_total = total;
+    m_lastHeard = m_prompter->now();
     const qsizetype fresh = std::min(words.size(), qsizetype(total - m_old));
     if (fresh <= 0 || !m_follower.hear(words.last(fresh)))
         return;
+    m_found = total;
+    m_lastFound = m_lastHeard;
     const double here = place(), line = m_prompter->layout().lineHeight();
-    m_lastWord = m_prompter->now();
     if (!m_path.isEmpty() && std::abs(here - m_path.last().second) > leap * line)
         m_path.clear();
-    m_path << qMakePair(m_lastWord, here);
+    m_path << qMakePair(m_lastFound, here);
     // They skipped a part or went back, so go there rather than scroll past it all.
     if (m_prompter->playing() && std::abs(here - m_prompter->position()) > leap * line) {
         m_path.clear();
@@ -124,9 +126,11 @@ void Voice::hear(const QStringList &words, int total) {
 double Voice::place() const {
     const PromptLayout &layout = m_prompter->layout();
     const auto &words = m_follower.words();
-    // The last word or two can go unheard.
-    const qsizetype left = words.size() - m_follower.at();
-    if (left == 0 || (left <= 2 && m_prompter->now() - m_lastWord > 2000))
+    // When the last word or two are misheard, about as many other words were
+    // said instead, and then nothing. Only silence is a pause before them.
+    const qsizetype left = words.size() - m_follower.at(), others = m_total - m_found;
+    const bool misheard = left <= 2 && others >= left && others <= left + 1 && m_prompter->now() - m_lastHeard > 2000;
+    if (left == 0 || misheard)
         return layout.height() + layout.lineHeight();
     // The layout has a line go by while it is read, from the reading line to
     // just above it. Half a line less keeps the words being said in its middle.
@@ -147,7 +151,7 @@ void Voice::steer() {
     double pace = 0;
     if (m_path.size() > 2)
         pace = (m_path.last().second - m_path.first().second) / std::max(.6, double(now - m_path.first().first) / 1000);
-    const double silent = double(now - m_lastWord) / 1000;
+    const double silent = double(now - m_lastFound) / 1000;
     pace *= qBound(0.0, 1 - (silent - .7) / .4, 1.0);
 
     // Faster when behind and slower when ahead, changing gently.

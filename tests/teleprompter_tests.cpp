@@ -1375,12 +1375,38 @@ private slots:
         QVERIFY(!aloud.ear.on);
     }
 
-    void theEndIsReachedWithoutTheLastWord() {
-        ReadingAloud aloud(verses(0, 3));
+    void theEndWaitsForTheLastWords() {
+        // Room below the last line, where a script could run on to.
+        ReadingAloud aloud(verses(0, 3) + "\n\n\n\n[wave]\n\n");
         aloud.prompter.play();
-        aloud.read("apple bridge candle doctor engine forest garden hammer island jacket kitchen ladder mirror number orange pencil quarter");
+        aloud.read("apple bridge candle doctor engine forest garden hammer island jacket kitchen ladder mirror number orange pencil");
+        aloud.wait(1000);
+        const double place = aloud.prompter.position();
+        // A pause for effect before the last two, and before the very last.
+        aloud.wait(10000);
+        QVERIFY(aloud.prompter.playing());
+        QVERIFY(std::abs(aloud.prompter.position() - place) < 1);
+        aloud.ear.say("quarter");
+        aloud.wait(10000);
+        QVERIFY(aloud.prompter.playing());
+        QVERIFY(aloud.prompter.position() - place < aloud.prompter.lineHeight());
+        // Misheard, it still was the last word.
+        aloud.ear.say("ripen");
+        aloud.wait(1000);
         QVERIFY(aloud.prompter.playing());
         aloud.wait(5000);
+        QVERIFY(!aloud.prompter.playing());
+        QVERIFY(!aloud.ear.on);
+    }
+
+    void aShortScriptWaitsForItsReader() {
+        ReadingAloud aloud("Hello everyone");
+        aloud.prompter.play();
+        aloud.wait(10000);
+        QVERIFY(aloud.prompter.playing());
+        QCOMPARE(aloud.prompter.position(), 0.0);
+        aloud.read("hello everyone");
+        aloud.wait(1500);
         QVERIFY(!aloud.prompter.playing());
     }
 

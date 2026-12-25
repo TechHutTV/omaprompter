@@ -51,12 +51,15 @@ private:
     Follower m_follower;
     QString m_script;
     bool m_listening = false;
-    // Words heard, and how many of them were said before the script was moved by hand.
-    int m_total = 0, m_old = 0;
+    // Words heard, and how many of them there were when the script was last
+    // moved by hand, and when the reader was last found.
+    int m_total = 0, m_old = 0, m_found = 0;
 
     // The places of the last few seconds and when the reader was there.
     QList<QPair<qint64, double>> m_path;
-    qint64 m_lastWord = 0, m_lastSteer = 0;
+    // When they were last found, and last heard to say anything.
+    qint64 m_lastFound = 0, m_lastHeard = 0;
+    qint64 m_lastSteer = 0;
     double m_speed = 0; // pixels a second
     QTimer m_steering;
 };
