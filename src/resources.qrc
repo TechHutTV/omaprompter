@@ -12,8 +12,7 @@
         <file>SettingSlider.qml</file>
         <file>SettingSwitch.qml</file>
         <file alias="omaprompter.svg">../share/omaprompter.svg</file>
-        <file>demo/en.md</file>
-        <file>demo/da.md</file>
+        <file>demo.md</file>
         <file>i18n/en.json</file>
         <file>i18n/da.json</file>
     </qresource>

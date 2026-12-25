@@ -59,8 +59,8 @@ void App::expose(QQmlContext *context) {
     context->setContextProperty("control", &control);
 }
 
-void App::begin(const QString &language) {
-    library.begin(settings.value("lastScript").toString(), language);
+void App::begin() {
+    library.begin(settings.value("lastScript").toString());
 }
 
 void App::save() {
