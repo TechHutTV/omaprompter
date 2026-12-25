@@ -49,7 +49,8 @@ private:
     void flip();
     void readEvents();
     // Something went wrong while drawing. Being unplugged isn't a failure.
-    void lose(const QString &name, const QString &why);
+    // The name is a copy, as another display may be taken meanwhile.
+    void lose(QString name, const QString &why);
 
     udev *m_udev = nullptr;
     udev_monitor *m_events = nullptr;

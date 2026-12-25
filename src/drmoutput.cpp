@@ -301,7 +301,7 @@ void DrmOutput::readEvents() {
     }
 }
 
-void DrmOutput::lose(const QString &name, const QString &why) {
+void DrmOutput::lose(QString name, const QString &why) {
     stop();
     refresh();
     for (const Monitor &monitor : std::as_const(m_monitors)) {
