@@ -750,12 +750,13 @@ private slots:
     void scriptsAreSavedAsTheyAreTyped() {
         QTemporaryDir dir;
         const QString folder = dir.filePath("scripts");
+        QDir().mkpath(folder);
         Library library(folder);
         library.begin({});
         QVERIFY(library.file().isEmpty());
         // Opening the app leaves nothing behind.
         QVERIFY(library.flush());
-        QVERIFY(!QFileInfo::exists(folder));
+        QVERIFY(QDir(folder).isEmpty());
 
         library.edit("Hello");
         QVERIFY(!library.saved());
@@ -1622,6 +1623,22 @@ private slots:
         QCOMPARE(failed.size(), 0);
     }
 
+    void theFirstStartHasASample() {
+        QTemporaryDir dir;
+        const QString folder = dir.filePath("scripts");
+        {
+            Library library(folder);
+            library.begin({});
+            QCOMPARE(library.file(), QString("Demo.md"));
+            QVERIFY(library.text().contains("welcome to Omaprompter"));
+        }
+        // Trashed, it stays gone.
+        QVERIFY(QFile::remove(folder + "/Demo.md"));
+        Library library(folder);
+        library.begin("Demo.md");
+        QVERIFY(library.file().isEmpty() && library.text().isEmpty());
+    }
+
     void theReadingLineGoesWhereTheLensIs() {
         Desk desk({{"A.md", verses().toUtf8()}});
         QVERIFY(desk.ready());
@@ -1923,6 +1940,7 @@ private slots:
         Theme theme(dir.path());
         auto given = std::make_unique<FakePicker>();
         FakePicker *picker = given.get();
+        QDir(dir.path()).mkpath("scripts");
         App app({dir.filePath("settings.json"), dir.filePath("scripts"), dir.filePath("voice")}, std::move(given));
         app.settings.set("countdown", 0);
 

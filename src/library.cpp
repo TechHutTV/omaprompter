@@ -187,6 +187,10 @@ void Library::setOpen(const QString &file, const QString &text, const QByteArray
 }
 
 void Library::begin(const QString &lastFile) {
+    // Trashing the sample leaves the folder, so it doesn't come back.
+    QFile demo(":/demo.md");
+    if (!QFileInfo::exists(m_folder) && demo.open(QIODevice::ReadOnly) && write(path("Demo.md"), QString::fromUtf8(demo.readAll())))
+        refresh();
     auto has = [this](const QString &file) {
         for (const QVariant &script : std::as_const(m_scripts))
             if (script.toMap().value("file") == file)

@@ -36,7 +36,8 @@ public:
     bool saved() const { return m_text == m_savedText; }
     QString folder() const { return m_folder; }
 
-    // Opens the script used last, or a new one.
+    // Opens the script used last, or a new one. The very first time, that is
+    // a sample.
     void begin(const QString &lastFile);
     // Follows what is typed into this editor.
     Q_INVOKABLE void attach(QQuickTextDocument *document);

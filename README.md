@@ -21,6 +21,8 @@ Omaprompter is a teleprompter for Omarchy. Write or paste a script, put it on a 
 
 ## Writing a script
 
+The app starts with a short sample, which you can change or move to the trash.
+
 Everything you type is read out, apart from:
 
 | In the script | On the prompter |
