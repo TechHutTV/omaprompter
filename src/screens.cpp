@@ -4,7 +4,8 @@
 
 #include "settings.h"
 
-Screens::Screens(Settings *settings, QObject *parent) : QObject(parent), m_settings(settings) {
+Screens::Screens(Settings *settings, Output *output, QObject *parent)
+    : QObject(parent), m_settings(settings), m_output(output) {
     auto watch = [this](QScreen *screen) {
         connect(screen, &QScreen::geometryChanged, this, &Screens::refresh);
         refresh();
@@ -13,6 +14,8 @@ Screens::Screens(Settings *settings, QObject *parent) : QObject(parent), m_setti
     // The screen is still listed while it is being removed.
     connect(qApp, &QGuiApplication::screenRemoved, this, &Screens::refresh, Qt::QueuedConnection);
     connect(m_settings, &Settings::changed, this, &Screens::refresh);
+    if (m_output)
+        connect(m_output, &Output::changed, this, &Screens::refresh);
     for (QScreen *screen : QGuiApplication::screens())
         watch(screen);
     refresh();
@@ -38,7 +41,8 @@ int Screens::suggest(const QList<Monitor> &monitors, const QString &editor) {
         const QString says = QStringList{monitors[i].maker, monitors[i].model, monitors[i].name}.join(' ');
         // Elgato's own calls itself "Elgato Prom.", as a display's name has
         // room for 13 letters.
-        if (says.contains("prompter", Qt::CaseInsensitive) || says.contains("elgato prom", Qt::CaseInsensitive))
+        if (monitors[i].direct || says.contains("prompter", Qt::CaseInsensitive)
+            || says.contains("elgato prom", Qt::CaseInsensitive))
             return i;
     }
     for (int i = 0; i < monitors.size(); ++i)
@@ -55,6 +59,8 @@ void Screens::refresh() {
             continue;
         monitors.append({screen->manufacturer(), screen->model(), screen->serialNumber(), screen->name(), screen->size()});
     }
+    if (m_output)
+        monitors += m_output->monitors();
     const QVariantMap chosen = m_settings->value("monitor").toMap();
     const QString editor = m_editor && m_editor->screen() ? m_editor->screen()->name() : QString();
     int index = chosen.isEmpty() ? suggest(monitors, editor) : find(monitors, chosen);
@@ -78,6 +84,10 @@ void Screens::refresh() {
 
 QString Screens::label() const {
     return m_list.value(m_index).toMap().value("label").toString();
+}
+
+QString Screens::direct() const {
+    return connected() && m_monitors[m_index].direct ? m_monitors[m_index].name : QString();
 }
 
 QSizeF Screens::size() const {
@@ -112,6 +122,10 @@ void Screens::present(QWindow *window) {
     // unplugging it would send the script to the next suggestion.
     if (m_settings->value("monitor").toMap().isEmpty())
         choose(m_index);
+    if (m_monitors[m_index].direct) {
+        window->hide();
+        return;
+    }
     for (QScreen *screen : QGuiApplication::screens()) {
         if (screen->name() != m_monitors[m_index].name)
             continue;

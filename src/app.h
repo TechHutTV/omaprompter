@@ -7,6 +7,7 @@
 #include "filepicker.h"
 #include "keepawake.h"
 #include "library.h"
+#include "output.h"
 #include "prompter.h"
 #include "screens.h"
 #include "settings.h"
@@ -22,7 +23,9 @@ public:
     struct Places {
         QString settings, library;
     };
-    explicit App(const Places &places = {}, std::unique_ptr<FilePicker> picker = nullptr, QObject *parent = nullptr);
+    // Without an output, only the desktop's own monitors can be the prompter.
+    explicit App(const Places &places = {}, std::unique_ptr<FilePicker> picker = nullptr,
+                 std::unique_ptr<Output> output = nullptr, QObject *parent = nullptr);
 
     // Hands everything to the window.
     void expose(QQmlContext *context);
@@ -37,6 +40,7 @@ public:
     Settings settings;
     Library library;
     Prompter prompter;
+    std::unique_ptr<Output> output;
     Screens screens;
     KeepAwake keepAwake;
     Control control;

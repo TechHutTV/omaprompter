@@ -4,11 +4,13 @@
 #include <QQmlContext>
 #include <QtQml>
 
+#include "directview.h"
 #include "portalfilepicker.h"
 #include "prompttext.h"
 
-App::App(const Places &places, std::unique_ptr<FilePicker> given, QObject *parent)
-    : QObject(parent), settings(places.settings), library(places.library), prompter(&settings), screens(&settings),
+App::App(const Places &places, std::unique_ptr<FilePicker> given, std::unique_ptr<Output> direct, QObject *parent)
+    : QObject(parent), settings(places.settings), library(places.library), prompter(&settings),
+      output(std::move(direct)), screens(&settings, output.get()),
       control(&prompter, &library, &settings, &screens),
       picker(given ? std::move(given) : std::make_unique<PortalFilePicker>()) {
     connect(&library, &Library::opened, this, [this] { prompter.load(library.text()); });
@@ -38,11 +40,13 @@ App::App(const Places &places, std::unique_ptr<FilePicker> given, QObject *paren
 
 void App::expose(QQmlContext *context) {
     qmlRegisterType<PromptText>("Teleprompter", 1, 0, "PromptText");
+    qmlRegisterType<DirectView>("Teleprompter", 1, 0, "DirectView");
     context->setContextProperty("app", this);
     context->setContextProperty("settings", &settings);
     context->setContextProperty("library", &library);
     context->setContextProperty("prompter", &prompter);
     context->setContextProperty("screens", &screens);
+    context->setContextProperty("output", output.get());
     context->setContextProperty("picker", picker.get());
     context->setContextProperty("control", &control);
 }

@@ -48,7 +48,13 @@ ApplicationWindow {
 
     Connections {
         target: prompter
-        function onShownChanged() { if (!prompter.shown) win.show() }
+        function onShownChanged() {
+            if (!prompter.shown)
+                win.show()
+            // The keys that a window on the prompter would have had.
+            else if (screens.direct)
+                preview.forceActiveFocus()
+        }
     }
     Connections {
         target: library
@@ -82,6 +88,13 @@ ApplicationWindow {
 
     PromptKeys { active: win.commanding && !help.visible && !trashDialog.visible }
     Shortcut { sequence: "?"; enabled: win.commanding; onActivated: help.toggle() }
+    // Without a window on the prompter, taking it off is up to this one.
+    Shortcut {
+        sequence: "Escape"
+        enabled: win.commanding && prompter.shown && screens.direct !== "" && !help.visible && !trashDialog.visible
+        autoRepeat: false
+        onActivated: prompter.shown = false
+    }
     Shortcut { sequence: "F1"; onActivated: help.toggle() }
     Shortcut { sequence: "Ctrl+?"; onActivated: help.toggle() }
     Shortcut { sequence: "F5"; autoRepeat: false; onActivated: prompter.shown = !prompter.shown }
