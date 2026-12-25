@@ -97,8 +97,10 @@ Turn on **Follow my voice** under **Scrolling**, or press V. It needs a speech m
 
 | Model | Download | |
 | --- | --- | --- |
-| [NVIDIA FastConformer](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/stt_en_fastconformer_hybrid_large_streaming_80ms) (recommended) | 137 MB | Quick, and light enough for any computer |
-| [NVIDIA Nemotron Speech](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) | 662 MB | Hears words more accurately, but needs a fast computer |
+| [FastConformer](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/stt_en_fastconformer_hybrid_large_streaming_80ms) (recommended) | 137 MB | Quick, and light enough for any computer |
+| [Nemotron Speech](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) | 662 MB | Hears words more accurately, but needs a fast computer |
+
+NVIDIA made both, but they run on the processor. You don't need an NVIDIA graphics card, or any other.
 
 From then on the script keeps to the words you say instead of the clock:
 

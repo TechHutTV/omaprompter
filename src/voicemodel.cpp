@@ -8,10 +8,11 @@
 
 QList<VoiceModel::Source> VoiceModel::all() {
     // NVIDIA's models for English as it is spoken, in the format of ONNX
-    // Runtime. The addresses each name one version of the files for good.
+    // Runtime. They run on the processor, so any graphics card will do. The
+    // addresses each name one version of the files for good.
     return {
         // stt_en_fastconformer_hybrid_large_streaming_80ms
-        {"fastconformer", "NVIDIA FastConformer",
+        {"fastconformer", "FastConformer",
          QUrl("https://huggingface.co/csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-80ms-int8/"
               "resolve/3fafd319033af1c552e7bc8394f7258afdce91b0/"),
          {
@@ -21,7 +22,7 @@ QList<VoiceModel::Source> VoiceModel::all() {
              {"encoder.int8.onnx", 131507579, "8b982c67b45e3b735d3fee49a4fea525b3149b450ba437f4c8a933f4aa6744c0"},
          }},
         // nemotron-speech-streaming-en-0.6b
-        {"nemotron", "NVIDIA Nemotron Speech",
+        {"nemotron", "Nemotron Speech",
          QUrl("https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-160ms-int8-2026-04-25/"
               "resolve/237e551abd7a411ef92d3595454d9f6ab5fe7d6c/"),
          {

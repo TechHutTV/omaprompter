@@ -96,8 +96,9 @@ ColumnLayout {
         visible: settings.values.followVoice
         wrapMode: Text.Wrap
         color: Qt.alpha(theme.foreground, .65)
-        text: settings.values.voiceModel === "nemotron" ? qsTr("Hears words more accurately, but needs a fast computer.")
-                                                        : qsTr("Quick, and light enough for any computer.")
+        text: (settings.values.voiceModel === "nemotron" ? qsTr("Hears words more accurately, but needs a fast computer.")
+                                                         : qsTr("Quick, and light enough for any computer."))
+              + " " + qsTr("It runs on the processor, so the graphics card doesn't matter.")
     }
     RowLayout {
         Layout.fillWidth: true

@@ -1440,7 +1440,7 @@ private slots:
         QVERIFY(!aloud.ear.on);
         QVERIFY(!aloud.settings.value("followVoice").toBool());
         QCOMPARE(told.size(), 1);
-        QVERIFY(told[0][0].toString().contains("NVIDIA FastConformer"));
+        QVERIFY(told[0][0].toString().contains("FastConformer"));
         aloud.now += 2000;
         aloud.prompter.tick();
         QVERIFY(aloud.prompter.position() > here + aloud.prompter.lineHeight() / 4);
@@ -1639,9 +1639,9 @@ private slots:
         QVERIFY(button->isVisible() && box->isVisible());
         QVERIFY(button->property("text").toString().contains("Nemotron"));
         QVERIFY(button->property("text").toString().contains("662"));
-        QCOMPARE(box->property("displayText").toString(), QString("NVIDIA Nemotron Speech"));
+        QCOMPARE(box->property("displayText").toString(), QString("Nemotron Speech"));
         app.settings.set("voiceModel", "fastconformer");
-        QCOMPARE(box->property("displayText").toString(), QString("NVIDIA FastConformer (recommended)"));
+        QCOMPARE(box->property("displayText").toString(), QString("FastConformer (recommended)"));
         QVERIFY(!button->isVisible());
         // The speed is up to the voice then, so neither the slider nor the keys change it.
         auto *speed = item(desk.window->contentItem(), "speedSlider");
