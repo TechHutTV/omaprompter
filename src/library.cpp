@@ -186,7 +186,10 @@ void Library::setOpen(const QString &file, const QString &text, const QByteArray
     emit savedChanged();
 }
 
-void Library::begin(const QString &lastFile) {
+void Library::begin(const QString &lastFile, const QString &language) {
+    // Trashing the demo leaves the folder, so it doesn't come back.
+    if (!language.isEmpty() && !QFileInfo::exists(m_folder) && addDemo(language))
+        return;
     auto has = [this](const QString &file) {
         for (const QVariant &script : std::as_const(m_scripts))
             if (script.toMap().value("file") == file)
@@ -295,14 +298,25 @@ bool Library::import(const QUrl &url) {
     QByteArray bytes;
     if (!read(source.filePath(), &text, &bytes))
         return false;
-    text = plainLines(text);
     const QString title = cleanTitle(source.completeBaseName());
-    const QString suffix = source.suffix().toLower() == "txt" ? ".txt" : ".md";
-    const QString wanted = (title.isEmpty() ? tr("Untitled") : title) + suffix;
+    return add(title.isEmpty() ? tr("Untitled") : title, source.suffix().toLower() == "txt" ? ".txt" : ".md", plainLines(text));
+}
+
+bool Library::addDemo(const QString &language) {
+    QFile demo;
+    for (const QString &code : {language, language.section('-', 0, 0), QStringLiteral("en")}) {
+        demo.setFileName(":/demo/" + code + ".md");
+        if (demo.open(QIODevice::ReadOnly))
+            return add(tr("Demo"), ".md", QString::fromUtf8(demo.readAll()));
+    }
+    return false;
+}
+
+bool Library::add(const QString &title, const QString &suffix, const QString &text) {
     // Opening the same file again finds the copy made the first time.
-    if (QFile copy(path(wanted)); copy.open(QIODevice::ReadOnly) && copy.readAll() == text.toUtf8())
-        return open(wanted);
-    const QString file = freeName(title.isEmpty() ? tr("Untitled") : title, suffix);
+    if (QFile copy(path(title + suffix)); copy.open(QIODevice::ReadOnly) && copy.readAll() == text.toUtf8())
+        return open(title + suffix);
+    const QString file = freeName(title, suffix);
     const bool windowsLines = std::exchange(m_windowsLines, false);
     if (!write(path(file), text)) {
         m_windowsLines = windowsLines;

@@ -127,7 +127,7 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
-    omaprompter.begin();
+    omaprompter.begin(translator.language());
     if (const QString file = invocation.request["file"].toString(); !file.isEmpty())
         omaprompter.library.import(QUrl::fromLocalFile(file));
     if (!look && !omaprompter.control.listen(Control::socketPath()))

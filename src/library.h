@@ -36,8 +36,9 @@ public:
     bool saved() const { return m_text == m_savedText; }
     QString folder() const { return m_folder; }
 
-    // Opens the script used last, or a new one.
-    void begin(const QString &lastFile);
+    // Opens the script used last, or a new one. Given a language, the very
+    // first time starts with a script that shows how the app works.
+    void begin(const QString &lastFile, const QString &language = {});
     // Follows what is typed into this editor.
     Q_INVOKABLE void attach(QQuickTextDocument *document);
     void edit(const QString &text);
@@ -74,6 +75,8 @@ private:
     QString freeName(const QString &title, const QString &suffix) const;
     bool read(const QString &path, QString *text, QByteArray *bytes);
     bool write(const QString &path, const QString &text);
+    bool addDemo(const QString &language);
+    bool add(const QString &title, const QString &suffix, const QString &text);
     void refresh();
     void followDisk();
     void setOpen(const QString &file, const QString &text, const QByteArray &bytes);

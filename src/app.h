@@ -35,7 +35,8 @@ public:
     // Hands everything to the window.
     void expose(QQmlContext *context);
     // Opens the last script; once the window is there to hear about problems.
-    void begin();
+    // In the language of the desktop, for a script to start with.
+    void begin(const QString &language = {});
     void save();
     // Leaves for good, saving on the way. Qt's own quit asks every window to
     // close first, and the editor only hides while the script is up. When the

@@ -255,8 +255,9 @@ struct Desk {
     QQuickWindow *window = nullptr;
 
     explicit Desk(const QMap<QString, QByteArray> &files, std::unique_ptr<Output> output = nullptr,
-                  std::unique_ptr<Ear> ear = nullptr) {
-        QDir(dir.path()).mkpath("scripts");
+                  std::unique_ptr<Ear> ear = nullptr, const QString &firstLanguage = {}) {
+        if (firstLanguage.isEmpty())
+            QDir(dir.path()).mkpath("scripts");
         for (auto it = files.begin(); it != files.end(); ++it)
             write(script(it.key()), it.value());
         app = std::make_unique<App>(App::Places{dir.filePath("settings.json"), dir.filePath("scripts"), dir.filePath("voice")},
@@ -265,7 +266,7 @@ struct Desk {
         engine.rootContext()->setContextProperty("theme", &theme);
         app->expose(engine.rootContext());
         engine.load(QUrl("qrc:/Main.qml"));
-        app->begin();
+        app->begin(firstLanguage);
         window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
     }
     bool ready() {
@@ -1620,6 +1621,65 @@ private slots:
         QVERIFY(list[0].toMap()["recommended"].toBool() && !list[1].toMap()["recommended"].toBool());
         QVERIFY(list[0].toMap()["ready"].toBool() && !list[1].toMap()["ready"].toBool());
         QCOMPARE(failed.size(), 0);
+    }
+
+    void theFirstStartHasADemo() {
+        Desk desk({}, nullptr, nullptr, "en");
+        QVERIFY(desk.ready());
+        App &app = *desk.app;
+        QCOMPARE(desk.files(), QStringList{"Demo.md"});
+        QCOMPARE(app.library.title(), QString("Demo"));
+        QVERIFY(app.library.text().contains("welcome to Omaprompter"));
+        QVERIFY(app.prompter.words() > 100);
+        // It says that the arrow keys set the speed, so they do right away.
+        QTest::keyClick(desk.window, Qt::Key_Right);
+        QCOMPARE(app.settings.value("speed").toDouble(), 145.0);
+    }
+
+    void theDemoIsThereOnlyOnce() {
+        QTemporaryDir dir;
+        const QString folder = dir.filePath("scripts"), demo = folder + "/Demo.md";
+        {
+            Library library(folder);
+            library.begin({}, "da");
+            QCOMPARE(library.file(), QString("Demo.md"));
+            QVERIFY(library.text().contains("velkommen til Omaprompter"));
+            library.edit("My own words");
+        }
+        {
+            // Changed, it is a script like any other.
+            Library library(folder);
+            library.begin("Demo.md", "da");
+            QCOMPARE(library.text(), QString("My own words"));
+        }
+        // Gone, it stays gone.
+        QVERIFY(QFile::remove(demo));
+        Library library(folder);
+        library.begin("Demo.md", "da");
+        QVERIFY(library.file().isEmpty() && library.text().isEmpty());
+        QVERIFY(!QFile::exists(demo));
+
+        // A language without one gets it in English.
+        Library other(dir.filePath("other"));
+        other.begin({}, "pt-BR");
+        QVERIFY(other.text().contains("welcome to Omaprompter"));
+    }
+
+    void theDemoCanBeReadToTheEnd() {
+        for (const QString code : {"en", "da"}) {
+            QFile demo(":/demo/" + code + ".md");
+            QVERIFY(demo.open(QIODevice::ReadOnly));
+            ReadingAloud aloud(QString::fromUtf8(demo.readAll()));
+            aloud.prompter.play();
+            QStringList words;
+            for (const auto &word : aloud.voice.follower().words())
+                words << word.text;
+            QVERIFY(words.size() > 100);
+            QVERIFY(!words.contains("smile") && !words.contains("smil"));
+            aloud.read(words.join(' '));
+            aloud.wait(1500);
+            QVERIFY2(!aloud.prompter.playing(), qPrintable(code));
+        }
     }
 
     void theReadingLineGoesWhereTheLensIs() {
