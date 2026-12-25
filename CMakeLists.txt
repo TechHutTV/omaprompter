@@ -44,4 +44,6 @@ install(FILES share/omaprompter.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/app
 install(FILES share/omaprompter.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 # Not in place, as it names the user it is for; the README says how to use it.
 install(FILES share/72-omaprompter.rules DESTINATION ${CMAKE_INSTALL_DATADIR}/omaprompter)
+# The bar plugin; each user links it in, as the README says.
+install(DIRECTORY plugin/ DESTINATION ${CMAKE_INSTALL_DATADIR}/omaprompter/plugin)
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/omaprompter)

@@ -1,10 +1,14 @@
 #include "control.h"
 
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLocalSocket>
+#include <QSaveFile>
 #include <QStandardPaths>
-#include <QTimer>
 #include <QUrl>
 #include <cmath>
 
@@ -12,9 +16,10 @@
 #include "prompter.h"
 #include "screens.h"
 #include "settings.h"
+#include "voice.h"
 
-Control::Control(Prompter *prompter, Library *library, Settings *settings, Screens *screens, QObject *parent)
-    : QObject(parent), m_prompter(prompter), m_library(library), m_settings(settings), m_screens(screens) {
+Control::Control(Prompter *prompter, Library *library, Settings *settings, Screens *screens, Voice *voice, QObject *parent)
+    : QObject(parent), m_prompter(prompter), m_library(library), m_settings(settings), m_screens(screens), m_voice(voice) {
     m_server.setSocketOptions(QLocalServer::UserAccessOption);
     connect(&m_server, &QLocalServer::newConnection, this, [this] {
         while (QLocalSocket *socket = m_server.nextPendingConnection()) {
@@ -35,6 +40,34 @@ Control::Control(Prompter *prompter, Library *library, Settings *settings, Scree
             answer();
         }
     });
+
+    m_soon.setSingleShot(true);
+    m_soon.setInterval(50);
+    m_everySecond.setInterval(1000);
+    connect(&m_soon, &QTimer::timeout, this, &Control::publish);
+    connect(&m_everySecond, &QTimer::timeout, this, &Control::publish);
+    const auto soon = [this] {
+        if (!m_soon.isActive())
+            m_soon.start();
+    };
+    connect(m_prompter, &Prompter::playingChanged, this, soon);
+    connect(m_prompter, &Prompter::countdownChanged, this, soon);
+    connect(m_prompter, &Prompter::shownChanged, this, soon);
+    connect(m_prompter, &Prompter::layoutChanged, this, soon);
+    connect(m_library, &Library::fileChanged, this, soon);
+    connect(m_settings, &Settings::changed, this, soon);
+    connect(m_screens, &Screens::changed, this, soon);
+    connect(m_voice, &Voice::changed, this, soon);
+    // Moving along is told once a second.
+    connect(m_prompter, &Prompter::positionChanged, this, [this, soon] {
+        if (!m_prompter->playing())
+            soon();
+    });
+}
+
+Control::~Control() {
+    if (!m_statusPath.isEmpty())
+        QFile::remove(m_statusPath);
 }
 
 QString Control::socketPath() {
@@ -44,10 +77,33 @@ QString Control::socketPath() {
     return folder + "/omaprompter.sock";
 }
 
+QString Control::statusPath(const QString &socketPath) {
+    return QFileInfo(socketPath).dir().filePath("omaprompter.json");
+}
+
 bool Control::listen(const QString &path) {
     // Only called while holding the lock, so a socket here was left by a crash.
     QLocalServer::removeServer(path);
+    m_statusPath = statusPath(path);
+    publish();
     return m_server.listen(path);
+}
+
+void Control::publish() {
+    if (m_statusPath.isEmpty())
+        return;
+    const bool moving = m_prompter->playing() || m_prompter->countdown() > 0;
+    if (moving != m_everySecond.isActive())
+        moving ? m_everySecond.start() : m_everySecond.stop();
+    QJsonObject now = status();
+    // A new one every second tells a script that waits from an app that crashed.
+    now["time"] = QDateTime::currentSecsSinceEpoch();
+    QSaveFile file(m_statusPath);
+    if (file.open(QIODevice::WriteOnly)) {
+        file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+        file.write(QJsonDocument(now).toJson(QJsonDocument::Compact));
+        file.commit();
+    }
 }
 
 QJsonObject Control::status() const {
@@ -61,6 +117,7 @@ QJsonObject Control::status() const {
         {"playing", m_prompter->playing()},
         {"countdown", m_prompter->countdown()},
         {"followVoice", m_settings->value("followVoice").toBool()},
+        {"listening", m_voice->listening()},
         {"speed", m_settings->value("speed").toDouble()},
         {"words", m_prompter->words()},
         {"seconds", std::round(m_prompter->seconds())},
@@ -98,6 +155,26 @@ QJsonObject Control::handle(const QJsonObject &request) {
         answer["scripts"] = QJsonArray::fromVariantList(m_library->scripts());
         answer["folder"] = m_library->folder();
         return answer;
+    } else if (command == "script") {
+        const QString title = request["value"].toString();
+        // "a.md" is the file, even when there is an "a.md.txt" with that title.
+        QString file;
+        for (const QVariant &script : m_library->scripts()) {
+            if (script.toMap()["title"] == title)
+                file = script.toMap()["file"].toString();
+            if (script.toMap()["file"] == title) {
+                file = title;
+                break;
+            }
+        }
+        if (file.isEmpty())
+            return refuse(tr("There is no script called %1.").arg(title));
+        QString why;
+        const auto told = connect(m_library, &Library::failed, this, [&why](const QString &message) { why = message; });
+        const bool opened = m_library->open(file);
+        disconnect(told);
+        if (!opened)
+            return refuse(why);
     } else if (command == "play" || command == "toggle") {
         if (m_prompter->words() == 0)
             return refuse(tr("The script has no words to read yet."));

@@ -28,6 +28,7 @@ omaprompter mirror            Flip the text for a prompter's glass, or back
 omaprompter voice             Follow your voice, or scroll at the set speed again
 omaprompter status            What is on the prompter, and how far along
 omaprompter list              The scripts in your library
+omaprompter script TITLE      Go to one of them, leaving the window where it is
 
 Add --json to any command for a full answer. Commands other than opening and
 status need the app to be running, and exit with 1 when it isn't.
@@ -43,20 +44,23 @@ QString clock(double seconds) {
 Cli::Invocation Cli::read(const QStringList &arguments) {
     Invocation invocation;
     QStringList words;
-    bool literal = false;
+    // After "--" nothing is an option, and as the first word it isn't a command.
+    bool options = true, literal = false;
     for (const QString &argument : arguments.mid(1)) {
-        if (literal || !argument.startsWith('-'))
+        if (!options || !argument.startsWith('-')) {
             words << argument;
-        else if (argument == "--")
-            literal = true;
-        else if (argument == "--json")
+        } else if (argument == "--") {
+            options = false;
+            literal = words.isEmpty();
+        } else if (argument == "--json") {
             invocation.json = true;
-        else if (argument == "--help" || argument == "-h")
+        } else if (argument == "--help" || argument == "-h") {
             return {Invocation::Help, {}, false, {}};
-        else if (argument == "--version" || argument == "-v")
+        } else if (argument == "--version" || argument == "-v") {
             return {Invocation::Version, {}, false, {}};
-        else
+        } else {
             return {Invocation::Wrong, {}, false, "Unknown option: " + argument};
+        }
     }
     auto wrong = [](const QString &problem) { return Invocation{Invocation::Wrong, {}, false, problem}; };
 
@@ -86,6 +90,14 @@ Cli::Invocation Cli::read(const QStringList &arguments) {
                 return wrong("The speed goes from 40 to 400 words a minute.");
             invocation.request["value"] = value;
         }
+        return invocation;
+    }
+
+    if (!literal && command == "script") {
+        if (words.size() != 2)
+            return wrong("script takes one title. Put quotes around it if it has spaces.");
+        invocation.what = Invocation::Send;
+        invocation.request = {{"command", command}, {"value", words[1]}};
         return invocation;
     }
 
