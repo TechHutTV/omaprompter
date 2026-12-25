@@ -56,6 +56,23 @@ ColumnLayout {
     SettingSwitch { label: qsTr("Mirror left to right"); key: "mirrorHorizontal" }
     SettingSwitch { label: qsTr("Mirror top to bottom"); key: "mirrorVertical" }
 
+    Heading { text: qsTr("On the prompter") }
+    SettingSlider {
+        label: qsTr("Reading line height")
+        key: "readingLine"
+        from: 5; to: 95
+        shown: panel.number(settings.values.readingLine) + "%"
+    }
+    Label {
+        Layout.fillWidth: true
+        Layout.topMargin: -8
+        wrapMode: Text.Wrap
+        color: Qt.alpha(theme.foreground, .65)
+        text: qsTr("The words you say pass here, so put it level with the camera's lens. You can also drag it in the preview.")
+    }
+    SettingSwitch { label: qsTr("Show the reading line"); key: "showReadingLine" }
+    SettingSwitch { label: qsTr("Progress and time left"); key: "showProgress" }
+
     Heading { text: qsTr("Scrolling") }
     SettingSwitch { label: qsTr("Follow my voice"); key: "followVoice" }
     Label {
@@ -194,16 +211,6 @@ ColumnLayout {
     SettingColor { label: qsTr("Words"); key: "textColor"; swatches: ["#ffffff", "#ffe066", "#9be88f", "#8fd3ff"] }
     SettingColor { label: qsTr("Cues and sections"); key: "cueColor"; swatches: ["#ffd60a", "#ff9f43", "#ff7eb6", "#5ad1e6"] }
     SettingColor { label: qsTr("Background"); key: "backgroundColor"; swatches: ["#000000", "#10151f", "#2b2b2b", "#ffffff"] }
-
-    Heading { text: qsTr("On the prompter") }
-    SettingSwitch { label: qsTr("Reading line"); key: "showReadingLine" }
-    SettingSlider {
-        label: qsTr("Reading line height")
-        key: "readingLine"
-        from: 5; to: 95
-        shown: panel.number(settings.values.readingLine) + "%"
-    }
-    SettingSwitch { label: qsTr("Progress and time left"); key: "showProgress" }
 
     ActionButton {
         Layout.fillWidth: true

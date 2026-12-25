@@ -11,6 +11,7 @@ Teleprompter is a prompter app for Omarchy. Write or paste a script, put it on a
 - Keeps your scripts as plain `.md` and `.txt` files in `~/Documents/Teleprompter`, saved as you type. Edits show up on the prompter at once, including edits made in another program.
 - Fills the monitor you choose, or an [Elgato Prompter](#elgato-prompter) the desktop can't use, and remembers it by make and model. If it's unplugged, the script pauses, and it comes back when the monitor does.
 - Mirrors the text left to right, top to bottom, or both, for a prompter's glass.
+- Marks the line to read, which you put level with your camera's lens: drag it in the preview, press Shift with Up or Down, or use **Reading line height**.
 - Scrolls smoothly at a set number of words a minute, with a countdown before you start and the time left on screen.
 - Or [follows your voice](#following-your-voice): the text moves as you read aloud, and waits when you stop. It listens on your own computer, in English.
 - Keeps your place when you edit the script or change the text size.
@@ -56,6 +57,7 @@ These work on the prompter, and in the editor's window after you press Esc:
 | Home | Back to the top |
 | Backspace | Back to where you were before the last jump |
 | + / - | Larger or smaller text |
+| Shift + Up / Down | Move the reading line up or down |
 | M | Mirror left to right |
 | V | Follow your voice, or scroll at the set speed again |
 | Esc | Take the script off the prompter |
