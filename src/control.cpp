@@ -41,7 +41,7 @@ QString Control::socketPath() {
     QString folder = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
     if (folder.isEmpty())
         folder = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-    return folder + "/teleprompter.sock";
+    return folder + "/omaprompter.sock";
 }
 
 bool Control::listen(const QString &path) {

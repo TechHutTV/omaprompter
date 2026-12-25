@@ -1,14 +1,14 @@
-# Teleprompter
+# Omaprompter
 
 Read your script while looking at the camera.
 
-Teleprompter is a prompter app for Omarchy. Write or paste a script, put it on a second monitor or a prompter behind glass, and it scrolls at the speed you talk. The editor stays on your desk with a live preview.
+Omaprompter is a teleprompter for Omarchy. Write or paste a script, put it on a second monitor or a prompter behind glass, and it scrolls at the speed you talk. The editor stays on your desk with a live preview.
 
 ![A script in the editor, with the prompter's preview and controls beside it](docs/screenshot.png)
 
 ## What it does
 
-- Keeps your scripts as plain `.md` and `.txt` files in `~/Documents/Teleprompter`, saved as you type. Edits show up on the prompter at once, including edits made in another program.
+- Keeps your scripts as plain `.md` and `.txt` files in `~/Documents/Omaprompter`, saved as you type. Edits show up on the prompter at once, including edits made in another program.
 - Fills the monitor you choose, or an [Elgato Prompter](#elgato-prompter) the desktop can't use, and remembers it by make and model. If it's unplugged, the script pauses, and it comes back when the monitor does.
 - Mirrors the text left to right, top to bottom, or both, for a prompter's glass.
 - Marks the line to read, which you put level with your camera's lens: drag it in the preview, press Shift with Up or Down, or use **Reading line height**.
@@ -36,13 +36,15 @@ Opening a file from elsewhere copies it into your library and leaves the origina
 
 ## Install
 
-You need Arch Linux with Omarchy. From a checkout:
+You need Arch Linux with Omarchy.
 
 ```sh
+git clone https://github.com/TechHutTV/omaprompter
+cd omaprompter
 bin/install
 ```
 
-This builds a package, installs it with pacman, and adds Teleprompter to the app launcher.
+This builds a package, installs it with pacman, and adds Omaprompter to the app launcher.
 
 ## Shortcuts
 
@@ -81,17 +83,17 @@ Closing the editor while a script is on the prompter leaves the script up.
 
 ## Keybindings and the command line
 
-A prompter is most useful while another app has the keyboard, such as your recorder. Bind keys to the `teleprompter` command in `~/.config/hypr/bindings.lua`:
+A prompter is most useful while another app has the keyboard, such as your recorder. Bind keys to the `omaprompter` command in `~/.config/hypr/bindings.lua`:
 
 ```lua
-o.bind("SUPER + F9", "Teleprompter play or pause", "teleprompter toggle")
-o.bind("SUPER + F10", "Teleprompter back a line", "teleprompter back")
-o.bind("SUPER + F11", "Teleprompter slower", "teleprompter slower")
-o.bind("SUPER + F12", "Teleprompter faster", "teleprompter faster")
-o.bind("SUPER + SHIFT + F9", "Teleprompter follows my voice or not", "teleprompter voice")
+o.bind("SUPER + F9", "Omaprompter play or pause", "omaprompter toggle")
+o.bind("SUPER + F10", "Omaprompter back a line", "omaprompter back")
+o.bind("SUPER + F11", "Omaprompter slower", "omaprompter slower")
+o.bind("SUPER + F12", "Omaprompter faster", "omaprompter faster")
+o.bind("SUPER + SHIFT + F9", "Omaprompter follows my voice or not", "omaprompter voice")
 ```
 
-`teleprompter --help` lists every command. Add `--json` for output a script can read. The commands need the app to be open.
+`omaprompter --help` lists every command. Add `--json` for output a script can read. The commands need the app to be open.
 
 ## Following your voice
 
@@ -118,7 +120,7 @@ Your voice sets the speed then, so **Speed** only decides the time left on scree
 
 It uses the desktop's default microphone, which is on only while a script plays or counts down. What you say is turned into words on this computer, and neither the sound nor the words are saved or sent anywhere. The only thing it goes online for is the model, when you click **Download**.
 
-The models come from huggingface.co, converted for ONNX Runtime ([FastConformer](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-80ms-int8), [Nemotron](https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-160ms-int8-2026-04-25)). They have NVIDIA's own terms, and are neither in this repository nor in the package. They are kept in `~/.local/share/teleprompter/voice`, each in a folder of its own; delete one to remove it.
+The models come from huggingface.co, converted for ONNX Runtime ([FastConformer](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-80ms-int8), [Nemotron](https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-160ms-int8-2026-04-25)). They have NVIDIA's own terms, and are neither in this repository nor in the package. They are kept in `~/.local/share/omaprompter/voice`, each in a folder of its own; delete one to remove it.
 
 ## Elgato Prompter
 
@@ -130,14 +132,14 @@ To set it up:
 2. With the Prompter unplugged, install [the udev rule](#the-udev-rule), then restart the computer.
 3. Plug it in and choose "Elgato Prom." under **Monitor**, if it isn't chosen already. It shows text the right way round, so leave the mirroring off.
 
-There is no window on the Prompter, so its keys work in the editor's window instead. While another app has the keyboard, use [keybindings](#keybindings-and-the-command-line). If you close the editor, opening Teleprompter again brings it back.
+There is no window on the Prompter, so its keys work in the editor's window instead. While another app has the keyboard, use [keybindings](#keybindings-and-the-command-line). If you close the editor, opening Omaprompter again brings it back.
 
 ### The udev rule
 
 Linux hands every display to the desktop. This rule keeps DisplayLink displays out of Hyprland's reach and lets you, and no other user, draw on them. Without it, the app can't use the Prompter directly.
 
 ```sh
-sed "s/@USER@/$USER/" /usr/share/teleprompter/72-teleprompter.rules | sudo tee /etc/udev/rules.d/72-teleprompter.rules
+sed "s/@USER@/$USER/" /usr/share/omaprompter/72-omaprompter.rules | sudo tee /etc/udev/rules.d/72-omaprompter.rules
 sudo udevadm control --reload
 ```
 
@@ -153,7 +155,7 @@ What it says:
 It covers **every** DisplayLink display, so a DisplayLink dock or monitor will stay dark on the desktop while the rule is installed. To undo it, remove the rule and restart the computer, which gives every one of them back to the desktop:
 
 ```sh
-sudo rm /etc/udev/rules.d/72-teleprompter.rules
+sudo rm /etc/udev/rules.d/72-omaprompter.rules
 ```
 
 ## Development
@@ -169,7 +171,7 @@ bin/test
 
 For a voice, `src/speech.cpp` opens the microphone, `src/recogniser.cpp` turns sound into words with ONNX Runtime, `src/follower.cpp` finds them in the script, and `src/voice.cpp` moves the text there.
 
-Settings are in `~/.config/teleprompter/settings.json`.
+Settings are in `~/.config/omaprompter/settings.json`.
 
 ## License
 

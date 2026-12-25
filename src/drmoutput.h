@@ -11,7 +11,7 @@
 struct udev;
 struct udev_monitor;
 
-// Draws on the displays that share/72-teleprompter.rules takes off the
+// Draws on the displays that share/72-omaprompter.rules takes off the
 // desktop's seat, such as the Elgato Prompter. The desktop never opens those,
 // so the app can set their mode and flip frames with the kernel directly.
 class DrmOutput : public Output {

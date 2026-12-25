@@ -11,7 +11,7 @@
 
 // The speech models that following a voice can use, one of which is chosen.
 // They are too large to come with the app, so one is downloaded when asked for,
-// to a folder of its own in ~/.local/share/teleprompter/voice.
+// to a folder of its own in ~/.local/share/omaprompter/voice.
 class VoiceModel : public QObject {
     Q_OBJECT
     // Each one's id, name, megabytes, and whether it is recommended and ready.

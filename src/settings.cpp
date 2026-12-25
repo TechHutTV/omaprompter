@@ -90,7 +90,7 @@ QVariant Settings::checked(const QString &key, const QVariant &value, const QVar
 }
 
 QString Settings::defaultFile() {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/teleprompter/settings.json";
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/omaprompter/settings.json";
 }
 
 Settings::Settings(const QString &file, QObject *parent)

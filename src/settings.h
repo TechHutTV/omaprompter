@@ -4,7 +4,7 @@
 #include <QTimer>
 #include <QVariantMap>
 
-// How the prompter looks and scrolls, kept in ~/.config/teleprompter/settings.json.
+// How the prompter looks and scrolls, kept in ~/.config/omaprompter/settings.json.
 // Every value is checked on its way in, whether it comes from the file, the
 // window or the command line, so the rest of the app can use it as it is.
 class Settings : public QObject {

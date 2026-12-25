@@ -12,22 +12,22 @@
 
 namespace {
 
-const char help[] = R"(Teleprompter: read your script while looking at the camera
+const char help[] = R"(Omaprompter: read your script while looking at the camera
 
-teleprompter [FILE]            Open the app, and a script with it
-teleprompter show | hide       Put the script on the prompter, or take it off
-teleprompter toggle            Play or pause
-teleprompter play | pause
-teleprompter faster | slower [WORDS]
-teleprompter speed WORDS       Words a minute, 40 to 400
-teleprompter forward | back [LINES]
-teleprompter next | previous   Go to the next or previous section
-teleprompter restart           Back to the top
-teleprompter return            Back to where you were before the last jump
-teleprompter mirror            Flip the text for a prompter's glass, or back
-teleprompter voice             Follow your voice, or scroll at the set speed again
-teleprompter status            What is on the prompter, and how far along
-teleprompter list              The scripts in your library
+omaprompter [FILE]            Open the app, and a script with it
+omaprompter show | hide       Put the script on the prompter, or take it off
+omaprompter toggle            Play or pause
+omaprompter play | pause
+omaprompter faster | slower [WORDS]
+omaprompter speed WORDS       Words a minute, 40 to 400
+omaprompter forward | back [LINES]
+omaprompter next | previous   Go to the next or previous section
+omaprompter restart           Back to the top
+omaprompter return            Back to where you were before the last jump
+omaprompter mirror            Flip the text for a prompter's glass, or back
+omaprompter voice             Follow your voice, or scroll at the set speed again
+omaprompter status            What is on the prompter, and how far along
+omaprompter list              The scripts in your library
 
 Add --json to any command for a full answer. Commands other than opening and
 status need the app to be running, and exit with 1 when it isn't.
@@ -121,11 +121,11 @@ int Cli::run(const Invocation &invocation) {
         return 0;
     }
     if (invocation.what == Invocation::Version) {
-        printf("teleprompter %s\n", qPrintable(QCoreApplication::applicationVersion()));
+        printf("omaprompter %s\n", qPrintable(QCoreApplication::applicationVersion()));
         return 0;
     }
     if (invocation.what == Invocation::Wrong) {
-        fprintf(stderr, "%s\nRun teleprompter --help for the commands.\n", qPrintable(invocation.problem));
+        fprintf(stderr, "%s\nRun omaprompter --help for the commands.\n", qPrintable(invocation.problem));
         return 1;
     }
 
@@ -135,7 +135,7 @@ int Cli::run(const Invocation &invocation) {
         // Not running is an answer to "status", and a failure for the rest.
         answer = {{"ok", command == "status"}, {"running", false}};
         if (command != "status")
-            answer["error"] = "Teleprompter isn't open.";
+            answer["error"] = "Omaprompter isn't open.";
     }
     const bool ok = answer["ok"].toBool();
     if (!ok)

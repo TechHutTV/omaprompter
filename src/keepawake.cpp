@@ -47,7 +47,7 @@ void KeepAwake::setActive(bool active) {
 
 void KeepAwake::ask() {
     QDBusMessage message = call("Inhibit");
-    message << QStringLiteral("Teleprompter") << tr("A script is on the prompter");
+    message << QStringLiteral("Omaprompter") << tr("A script is on the prompter");
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, 5000), this);
     const int request = ++m_request;
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, request] {
