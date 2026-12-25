@@ -25,4 +25,6 @@ signals:
     // start. The newest may still be growing.
     void heard(const QStringList &words, int total);
     void failed(const QString &why);
+    // This computer can't keep up with the speech model.
+    void overwhelmed();
 };

@@ -1413,6 +1413,42 @@ private slots:
         QVERIFY(!aloud.prompter.playing());
     }
 
+    void aLeapToTheLastLineWaitsForItsWords() {
+        ReadingAloud aloud(verses());
+        aloud.settings.set("voiceLead", 2);
+        aloud.prompter.play();
+        aloud.read(spoken(0, 1));
+        const QStringList last = verses(9, 1).simplified().split(' ');
+        aloud.read(last.first(5).join(' '));
+        aloud.wait(10000);
+        QVERIFY(aloud.prompter.playing());
+        QCOMPARE(aloud.voice.follower().at(), 59);
+        aloud.read(last.last());
+        aloud.wait(1500);
+        QVERIFY(!aloud.prompter.playing());
+    }
+
+    void aModelTooSlowForTheComputerLeavesItToTheSetSpeed() {
+        ReadingAloud aloud(verses());
+        QSignalSpy told(&aloud.voice, &Voice::failed);
+        aloud.prompter.play();
+        aloud.read(spoken(0, 2));
+        const double here = aloud.prompter.position();
+        emit aloud.ear.overwhelmed();
+        // On camera, going on beats stopping. It says so, and stays that way.
+        QVERIFY(aloud.prompter.playing());
+        QVERIFY(!aloud.ear.on);
+        QVERIFY(!aloud.settings.value("followVoice").toBool());
+        QCOMPARE(told.size(), 1);
+        QVERIFY(told[0][0].toString().contains("NVIDIA FastConformer"));
+        aloud.now += 2000;
+        aloud.prompter.tick();
+        QVERIFY(aloud.prompter.position() > here + aloud.prompter.lineHeight() / 4);
+        aloud.prompter.pause();
+        aloud.prompter.play();
+        QCOMPARE(aloud.ear.starts, 1);
+    }
+
     void theEndWaitsForTheLastWords() {
         // Room below the last line, where a script could run on to.
         ReadingAloud aloud(verses(0, 3) + "\n\n\n\n[wave]\n\n");

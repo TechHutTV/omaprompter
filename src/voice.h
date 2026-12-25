@@ -49,6 +49,7 @@ private:
     double here() const;
     bool finished() const; // the last word was said
     double place() const;  // where the script should be, in pixels from its top
+    double last() const;   // as far as it goes before the last word, since the end stops it
 
     Settings *m_settings;
     Prompter *m_prompter;

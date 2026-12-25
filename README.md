@@ -110,7 +110,7 @@ From then on the script keeps to the words you say instead of the clock:
 
 **Text ahead of your voice** sets how far ahead of the words you say the text is, from a line behind to two lines ahead. Change it if the text runs away from you or lags behind.
 
-Your voice sets the speed then, so **Speed** only decides the time left on screen. Both models only understand English, and the text follows numbers written as digits less well, since they are heard as words. If it loses you, press V to scroll at the set speed.
+Your voice sets the speed then, so **Speed** only decides the time left on screen. Both models only understand English, and the text follows numbers written as digits less well, since they are heard as words. If it loses you, press V to scroll at the set speed. A computer too slow for the chosen model goes over to that by itself, and says so.
 
 It uses the desktop's default microphone, which is on only while a script plays or counts down. What you say is turned into words on this computer, and neither the sound nor the words are saved or sent anywhere. The only thing it goes online for is the model, when you click **Download**.
 

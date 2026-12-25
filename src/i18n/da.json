@@ -123,6 +123,7 @@
   "The script has no words to read yet.": "Manuskriptet har ingen ord at læse endnu.",
   "The text moves as you read aloud, in English. The microphone is on while the script plays, and what you say stays on this computer.": "Teksten flytter sig, mens du læser højt på engelsk. Mikrofonen er tændt, mens manuskriptet afspilles, og det, du siger, bliver på denne computer.",
   "There is already a script called %1.": "Der er allerede et manuskript, der hedder %1.",
+  "This computer is too slow for %1, so the script scrolls at the set speed.": "Denne computer er for langsom til %1, så manuskriptet ruller med den valgte hastighed.",
   "This needs a speech model, which comes from huggingface.co. Until it is here, the script scrolls at the set speed.": "Det kræver en talemodel, som kommer fra huggingface.co. Indtil den er her, ruller manuskriptet med den valgte hastighed.",
   "Title": "Titel",
   "Unknown command: %1": "Ukendt kommando: %1",
@@ -133,6 +134,5 @@
   "[square brackets] are cues for you, not words to say": "[kantede parenteser] er stikord til dig, ikke ord, der skal siges",
   "another program is using it": "et andet program bruger den",
   "no microphone is connected": "der er ikke tilsluttet nogen mikrofon",
-  "the server sent another file": "serveren sendte en anden fil",
-  "this computer is too slow for the speech model": "denne computer er for langsom til talemodellen"
+  "the server sent another file": "serveren sendte en anden fil"
 }

@@ -40,7 +40,7 @@ public:
                 m_recogniser->reset();
             }
         } catch (const std::exception &error) {
-            fail(QString::fromUtf8(error.what()));
+            fail(error);
         }
         m_began = now();
     }
@@ -55,13 +55,15 @@ public:
             if (m_recogniser->accept(reinterpret_cast<const float *>(m_rest.constData()), count))
                 emit heard(m_session, m_recogniser->words(), m_recogniser->total());
         } catch (const std::exception &error) {
-            fail(QString::fromUtf8(error.what()));
+            fail(error);
         }
         m_rest.remove(0, count * qsizetype(sizeof(float)));
         // It catches up with what was said while the model was read. One that
         // is still behind after that only falls further back.
-        if (m_recogniser && now() - when > 3000 && now() - m_began > 10000)
-            fail(tr("this computer is too slow for the speech model"));
+        if (m_recogniser && now() - when > 3000 && now() - m_began > 10000) {
+            m_recogniser.reset();
+            emit overwhelmed(m_session);
+        }
     }
     void forget() { m_recogniser.reset(); }
 
@@ -69,11 +71,12 @@ signals:
     void looked(int session, const QString &model);
     void heard(int session, const QStringList &words, int total);
     void failed(int session, const QString &why);
+    void overwhelmed(int session);
 
 private:
-    void fail(const QString &why) {
+    void fail(const std::exception &error) {
         m_recogniser.reset();
-        emit failed(m_session, why);
+        emit failed(m_session, QString::fromUtf8(error.what()));
     }
 
     std::unique_ptr<Recogniser> m_recogniser;
@@ -97,6 +100,12 @@ Speech::Speech(QObject *parent) : Ear(parent), m_listener(new Listener) {
     connect(m_listener, &Listener::failed, this, [this](int session, const QString &why) {
         if (m_source && session == m_session)
             fail(why);
+    });
+    connect(m_listener, &Listener::overwhelmed, this, [this](int session) {
+        if (!m_source || session != m_session)
+            return;
+        stop();
+        emit overwhelmed();
     });
     m_rest.setSingleShot(true);
     m_rest.setInterval(5 * 60 * 1000);

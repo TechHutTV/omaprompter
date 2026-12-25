@@ -44,6 +44,12 @@ Voice::Voice(Settings *settings, Prompter *prompter, VoiceModel *model, Ear *ear
         m_prompter->pause();
         emit failed(tr("Couldn't follow your voice: %1").arg(why));
     });
+    connect(m_ear, &Ear::overwhelmed, this, [this] {
+        // It would be again, so this turns it off. The script goes on, since
+        // they may be on camera.
+        m_settings->set("followVoice", false);
+        emit failed(tr("This computer is too slow for %1, so the script scrolls at the set speed.").arg(m_model->name()));
+    });
 }
 
 bool Voice::following() const {
@@ -157,7 +163,11 @@ double Voice::place() const {
     // just above it. Half a line less has it pass through the middle, and from
     // there it is up to the reader.
     const double next = layout.yAt(m_follower.words()[m_follower.at()].from);
-    return std::max(0.0, next + (m_settings->value("voiceLead").toDouble() - .5) * layout.lineHeight());
+    return std::max(0.0, std::min(next + (m_settings->value("voiceLead").toDouble() - .5) * layout.lineHeight(), last()));
+}
+
+double Voice::last() const {
+    return m_prompter->layout().height() - m_prompter->layout().lineHeight() / 4;
 }
 
 void Voice::steer() {
@@ -183,9 +193,8 @@ void Voice::steer() {
     const double behind = place() + pace * .25 - m_prompter->position();
     const double wanted = qBound(0.0, pace + 1.3 * behind, fastest / 60 * wordPixels);
     m_speed += (wanted - m_speed) * (1 - std::exp(-passed / .22));
-    // Reaching the end stops the script, so that is only for the last word.
     if (!finished())
-        m_speed = std::min(m_speed, 4 * std::max(0.0, layout.height() - layout.lineHeight() / 4 - m_prompter->position()));
+        m_speed = std::min(m_speed, 4 * std::max(0.0, last() - m_prompter->position()));
     if (m_speed < .01 * wordPixels)
         m_speed = 0;
     m_prompter->setPace(m_speed);

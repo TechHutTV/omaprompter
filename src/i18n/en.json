@@ -123,6 +123,7 @@
   "The script has no words to read yet.": "The script has no words to read yet.",
   "The text moves as you read aloud, in English. The microphone is on while the script plays, and what you say stays on this computer.": "The text moves as you read aloud, in English. The microphone is on while the script plays, and what you say stays on this computer.",
   "There is already a script called %1.": "There is already a script called %1.",
+  "This computer is too slow for %1, so the script scrolls at the set speed.": "This computer is too slow for %1, so the script scrolls at the set speed.",
   "This needs a speech model, which comes from huggingface.co. Until it is here, the script scrolls at the set speed.": "This needs a speech model, which comes from huggingface.co. Until it is here, the script scrolls at the set speed.",
   "Title": "Title",
   "Unknown command: %1": "Unknown command: %1",
@@ -133,6 +134,5 @@
   "[square brackets] are cues for you, not words to say": "[square brackets] are cues for you, not words to say",
   "another program is using it": "another program is using it",
   "no microphone is connected": "no microphone is connected",
-  "the server sent another file": "the server sent another file",
-  "this computer is too slow for the speech model": "this computer is too slow for the speech model"
+  "the server sent another file": "the server sent another file"
 }
