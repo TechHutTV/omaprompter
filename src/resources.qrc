@@ -11,7 +11,7 @@
         <file>SettingColor.qml</file>
         <file>SettingSlider.qml</file>
         <file>SettingSwitch.qml</file>
-        <file alias="teleprompter.svg">../share/teleprompter.svg</file>
+        <file alias="omaprompter.svg">../share/omaprompter.svg</file>
         <file>i18n/en.json</file>
         <file>i18n/da.json</file>
     </qresource>

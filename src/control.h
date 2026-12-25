@@ -9,7 +9,7 @@ class Prompter;
 class Screens;
 class Settings;
 
-// Runs the commands sent by `teleprompter play` and the like, which is how
+// Runs the commands sent by `omaprompter play` and the like, which is how
 // Hyprland keybindings reach the prompter while another app has the keyboard.
 // One line of JSON in, one line out.
 class Control : public QObject {

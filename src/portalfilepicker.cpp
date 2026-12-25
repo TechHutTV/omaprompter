@@ -111,7 +111,7 @@ void PortalFilePicker::requestFile(const QString &title, QVariantMap options) {
     // derive from our handle_token *before* making the call, so a response
     // can't slip past while our match rule is still being installed.
     QDBusConnection bus = QDBusConnection::sessionBus();
-    const QString token = QStringLiteral("teleprompter_%1").arg(QRandomGenerator::global()->generate());
+    const QString token = QStringLiteral("omaprompter_%1").arg(QRandomGenerator::global()->generate());
     options.insert("handle_token", token);
     QString sender = bus.baseService().mid(1);
     sender.replace('.', '_');

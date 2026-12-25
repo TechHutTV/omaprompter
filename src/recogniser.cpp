@@ -20,7 +20,7 @@ constexpr int mostTokens = 10; // in one step, in case the model never stops
 // predictor knows what was last said, and the joiner says from both which piece
 // of a word comes next, or that nothing more was said in this step.
 struct Recogniser::Model {
-    Ort::Env env{ORT_LOGGING_LEVEL_ERROR, "teleprompter"};
+    Ort::Env env{ORT_LOGGING_LEVEL_ERROR, "omaprompter"};
     Ort::SessionOptions options;
     Ort::Session encoder{nullptr}, predictor{nullptr}, joiner{nullptr};
     Ort::AllocatorWithDefaultOptions allocator;

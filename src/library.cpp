@@ -44,7 +44,7 @@ QString plainLines(QString text) {
 } // namespace
 
 QString Library::defaultFolder() {
-    return QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/Teleprompter";
+    return QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/Omaprompter";
 }
 
 Library::Library(const QString &folder, QObject *parent)

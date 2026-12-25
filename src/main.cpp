@@ -1,4 +1,4 @@
-// Teleprompter: read a script while looking at the camera.
+// Omaprompter: read a script while looking at the camera.
 
 #include <QDir>
 #include <QFile>
@@ -33,7 +33,7 @@ static void requestTermination(int) {
 }
 
 int main(int argc, char *argv[]) {
-    QCoreApplication::setApplicationName("teleprompter");
+    QCoreApplication::setApplicationName("omaprompter");
     QCoreApplication::setApplicationVersion("0.1.0");
 
     // Decided before there is an application object, since the graphical one
@@ -69,17 +69,17 @@ int main(int argc, char *argv[]) {
         if (lock.tryLock(0))
             break;
         if (tries == 30) {
-            fputs("Teleprompter is already open but doesn't answer.\n", stderr);
+            fputs("Omaprompter is already open but doesn't answer.\n", stderr);
             return 1;
         }
         QThread::msleep(100);
     }
 
-    // Matches the window to teleprompter.desktop, so the compositor (Wayland app_id)
+    // Matches the window to omaprompter.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
     // a run from build/, and needs qt6-svg's icon engine.
-    app.setDesktopFileName("teleprompter");
-    app.setWindowIcon(QIcon::fromTheme("teleprompter", QIcon(":/teleprompter.svg")));
+    app.setDesktopFileName("omaprompter");
+    app.setWindowIcon(QIcon::fromTheme("omaprompter", QIcon(":/omaprompter.svg")));
 
     QQuickStyle::setStyle("Material");
 
@@ -116,26 +116,26 @@ int main(int argc, char *argv[]) {
 
     Theme theme;
     // Screenshots stay off the prompter and the microphone, which may be in use.
-    App teleprompter(places, nullptr, look ? nullptr : std::make_unique<DrmOutput>(),
+    App omaprompter(places, nullptr, look ? nullptr : std::make_unique<DrmOutput>(),
                      look ? nullptr : std::make_unique<Speech>());
 
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
-    teleprompter.expose(engine.rootContext());
+    omaprompter.expose(engine.rootContext());
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
-    teleprompter.begin();
+    omaprompter.begin();
     if (const QString file = invocation.request["file"].toString(); !file.isEmpty())
-        teleprompter.library.import(QUrl::fromLocalFile(file));
-    if (!look && !teleprompter.control.listen(Control::socketPath()))
-        emit teleprompter.notice(App::tr("Keybindings and the command line can't reach the app right now."));
+        omaprompter.library.import(QUrl::fromLocalFile(file));
+    if (!look && !omaprompter.control.listen(Control::socketPath()))
+        emit omaprompter.notice(App::tr("Keybindings and the command line can't reach the app right now."));
 
     // Logging out or being told to stop saves what was just typed. The signal
     // only writes a byte; the rest happens in the event loop.
-    QObject::connect(&app, &QCoreApplication::aboutToQuit, &teleprompter, &App::save);
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &omaprompter, &App::save);
     if (pipe2(terminationPipe, O_NONBLOCK | O_CLOEXEC) != 0)
         return 1;
     QSocketNotifier termination(terminationPipe[0], QSocketNotifier::Read);

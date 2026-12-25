@@ -1,5 +1,5 @@
 # Builds this checkout, for development and for bin/install.
-pkgname=teleprompter
+pkgname=omaprompter
 pkgver=0.1.0
 pkgrel=1
 pkgdesc='Read your script while looking at the camera'

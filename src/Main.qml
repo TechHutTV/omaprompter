@@ -10,7 +10,7 @@ ApplicationWindow {
     minimumWidth: 960
     minimumHeight: 600
     visible: true
-    title: library.title ? library.title + " – Teleprompter" : "Teleprompter"
+    title: library.title ? library.title + " – Omaprompter" : "Omaprompter"
     color: theme.background
     font.family: "monospace"
     font.pixelSize: 13

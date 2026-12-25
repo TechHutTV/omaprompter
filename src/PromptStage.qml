@@ -1,5 +1,5 @@
 import QtQuick
-import Teleprompter
+import Omaprompter
 
 // What the prompter shows, in the prompter's own size. The preview scales it
 // down; the prompter's window fills the monitor with it.

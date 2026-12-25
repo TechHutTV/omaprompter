@@ -1,5 +1,5 @@
 import QtQuick
-import Teleprompter
+import Omaprompter
 
 // The script on the prompter's monitor, filling it. It is up while the script
 // should be shown and the monitor is there, and comes back by itself when a

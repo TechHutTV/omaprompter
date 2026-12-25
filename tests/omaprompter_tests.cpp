@@ -402,7 +402,7 @@ QQuickWindow *prompterWindow(const Desk &desk) {
 
 } // namespace
 
-class TeleprompterTests : public QObject {
+class OmaprompterTests : public QObject {
     Q_OBJECT
 
 private slots:
@@ -1204,7 +1204,7 @@ private slots:
     }
 
     void theCommandLineIsUnderstood() {
-        const auto read = [](QStringList words) { return Cli::read(QStringList{"teleprompter"} + words); };
+        const auto read = [](QStringList words) { return Cli::read(QStringList{"omaprompter"} + words); };
         QCOMPARE(read({}).what, Cli::Invocation::OpenWindow);
         QCOMPARE(read({"toggle", "--json"}).request["command"].toString(), QString("toggle"));
         QVERIFY(read({"toggle", "--json"}).json);
@@ -2065,5 +2065,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(TeleprompterTests)
-#include "teleprompter_tests.moc"
+QTEST_MAIN(OmaprompterTests)
+#include "omaprompter_tests.moc"

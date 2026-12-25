@@ -1,5 +1,5 @@
 # Keeps DisplayLink displays, such as the Elgato Prompter, away from the desktop
-# so that Teleprompter can draw on them itself. The README says how to install it.
+# so that Omaprompter can draw on them itself. The README says how to install it.
 #
 # ID_SEAT, TAG-  takes the display off the desktop's seat, so Hyprland ignores it
 # MODE, RUN      lets this user, and no other, draw on it

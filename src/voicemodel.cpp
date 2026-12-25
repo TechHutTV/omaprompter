@@ -35,7 +35,7 @@ QList<VoiceModel::Source> VoiceModel::all() {
 }
 
 QString VoiceModel::defaultFolder() {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/teleprompter/voice";
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/omaprompter/voice";
 }
 
 VoiceModel::VoiceModel(const QString &folder, const QList<Source> &sources, QObject *parent)

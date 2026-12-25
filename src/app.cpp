@@ -45,8 +45,8 @@ App::App(const Places &places, std::unique_ptr<FilePicker> given, std::unique_pt
 }
 
 void App::expose(QQmlContext *context) {
-    qmlRegisterType<PromptText>("Teleprompter", 1, 0, "PromptText");
-    qmlRegisterType<DirectView>("Teleprompter", 1, 0, "DirectView");
+    qmlRegisterType<PromptText>("Omaprompter", 1, 0, "PromptText");
+    qmlRegisterType<DirectView>("Omaprompter", 1, 0, "DirectView");
     context->setContextProperty("app", this);
     context->setContextProperty("settings", &settings);
     context->setContextProperty("library", &library);
