@@ -1622,6 +1622,52 @@ private slots:
         QCOMPARE(failed.size(), 0);
     }
 
+    void theReadingLineGoesWhereTheLensIs() {
+        Desk desk({{"A.md", verses().toUtf8()}});
+        QVERIFY(desk.ready());
+        App &app = *desk.app;
+        auto *preview = item(desk.window->contentItem(), "preview");
+        auto *handle = item(desk.window->contentItem(), "readingLineHandle");
+        const auto line = [&] { return app.settings.value("readingLine").toDouble(); };
+        QCOMPARE(line(), 35.0);
+
+        // Dragged in the preview, from anywhere on it.
+        const auto drag = [&](double by) {
+            const QPointF from = handle->mapToScene({handle->width() / 3, handle->height() / 2});
+            QTest::mousePress(desk.window, Qt::LeftButton, {}, from.toPoint());
+            for (int i = 1; i <= 20; ++i)
+                QTest::mouseMove(desk.window, (from + QPointF(0, by * preview->height() * i / 20)).toPoint());
+            QTest::mouseRelease(desk.window, Qt::LeftButton, {}, (from + QPointF(0, by * preview->height())).toPoint());
+        };
+        drag(.3);
+        QVERIFY2(std::abs(line() - 65) <= 2, qPrintable(QString::number(line())));
+        // It is under the pointer, and the words go with it.
+        QVERIFY(std::abs(handle->y() + handle->height() / 2 - preview->height() * line() / 100) < 1);
+        // Never off the glass, or under the time that is left.
+        auto *progress = item(desk.window->contentItem(), "progress");
+        QVERIFY(progress->y() > 0);
+        drag(.8);
+        QCOMPARE(line(), 95.0);
+        QCOMPARE(progress->y(), 0.0);
+        drag(-1.2);
+        QCOMPARE(line(), 5.0);
+        QVERIFY(progress->y() > 0);
+
+        // By keys, for whoever sits in front of the camera.
+        preview->forceActiveFocus();
+        QTest::keyClick(desk.window, Qt::Key_Down, Qt::ShiftModifier);
+        QTest::keyClick(desk.window, Qt::Key_Down, Qt::ShiftModifier);
+        QCOMPARE(line(), 7.0);
+        QTest::keyClick(desk.window, Qt::Key_Up, Qt::ShiftModifier);
+        QCOMPARE(line(), 6.0);
+        // The script stays where it was.
+        QCOMPARE(app.prompter.position(), 0.0);
+
+        // One that isn't shown can't be caught by accident.
+        app.settings.set("showReadingLine", false);
+        QVERIFY(!handle->isVisible());
+    }
+
     void theSpeechModelIsAChoice() {
         auto owned = std::make_unique<FakeEar>();
         FakeEar &ear = *owned;

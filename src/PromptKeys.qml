@@ -14,11 +14,14 @@ Item {
         else
             prompter.faster(by * 5)
     }
+    function line(by) { settings.set("readingLine", settings.values.readingLine + by) }
     function size(by) { settings.set("textSize", settings.values.textSize + by) }
 
     Shortcut { sequence: "Space"; enabled: keys.active; autoRepeat: false; onActivated: prompter.toggle() }
     Shortcut { sequence: "Up"; enabled: keys.active; onActivated: prompter.nudge(-1) }
     Shortcut { sequence: "Down"; enabled: keys.active; onActivated: prompter.nudge(1) }
+    Shortcut { sequence: "Shift+Up"; enabled: keys.active; onActivated: keys.line(-1) }
+    Shortcut { sequence: "Shift+Down"; enabled: keys.active; onActivated: keys.line(1) }
     Shortcut { sequence: "Left"; enabled: keys.active; onActivated: keys.pace(-1) }
     Shortcut { sequence: "Right"; enabled: keys.active; onActivated: keys.pace(1) }
     Shortcut {

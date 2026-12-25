@@ -288,6 +288,24 @@ ApplicationWindow {
                             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                             onWheel: event => prompter.nudge(-event.angleDelta.y / 120)
                         }
+                        // The reading line can be taken to where the lens is.
+                        Item {
+                            objectName: "readingLineHandle"
+                            visible: settings.values.showReadingLine
+                            width: parent.width
+                            height: Math.max(14, prompter.lineHeight * preview.width / prompter.stage.width)
+                            y: parent.height * settings.values.readingLine / 100 - height / 2
+                            HoverHandler { cursorShape: Qt.SizeVerCursor }
+                            DragHandler {
+                                property real from: 0
+                                target: null
+                                xAxis.enabled: false
+                                cursorShape: Qt.SizeVerCursor
+                                onActiveChanged: from = settings.values.readingLine
+                                onActiveTranslationChanged: if (active)
+                                    settings.set("readingLine", Math.round(from + 100 * activeTranslation.y / preview.height))
+                            }
+                        }
                     }
                 }
 
@@ -538,6 +556,7 @@ ApplicationWindow {
                     ["Home", qsTr("Back to the top")],
                     ["Backspace", qsTr("Back to before the last jump")],
                     ["+  -", qsTr("Larger or smaller text")],
+                    ["Shift+Up  Down", qsTr("Reading line up or down")],
                     ["M", qsTr("Mirror left to right")],
                     ["V", qsTr("Follow my voice")],
                     ["Esc", qsTr("Take off the prompter")]

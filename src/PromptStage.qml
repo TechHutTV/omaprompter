@@ -59,24 +59,32 @@ Rectangle {
     }
     readonly property var prompterObject: prompter
 
-    Rectangle {
-        id: footer
+    Item {
+        id: progress
+        objectName: "progress"
+        // Out of the way of the words being read, when those are at the bottom.
+        readonly property bool above:
+            stage.height * stage.look.readingLine / 100 + prompter.lineHeight / 2 > stage.height - height
         visible: stage.look.showProgress && prompter.words > 0
-        anchors.bottom: parent.bottom
+        y: above ? 0 : parent.height - height
         width: parent.width
         height: stage.unit * 16
+
         // The last line fades out under the time rather than being cut off.
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.alpha(stage.look.backgroundColor, 0) }
-            GradientStop { position: .7; color: Qt.alpha(stage.look.backgroundColor, .92) }
-            GradientStop { position: 1; color: stage.look.backgroundColor }
+        Rectangle {
+            anchors.fill: parent
+            rotation: progress.above ? 180 : 0
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.alpha(stage.look.backgroundColor, 0) }
+                GradientStop { position: .7; color: Qt.alpha(stage.look.backgroundColor, .92) }
+                GradientStop { position: 1; color: stage.look.backgroundColor }
+            }
         }
 
         Text {
             anchors.right: parent.right
             anchors.rightMargin: stage.unit * 2
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: stage.unit * 1.8
+            y: progress.above ? stage.unit * 1.8 : parent.height - height - stage.unit * 1.8
             text: {
                 const seconds = Math.round(prompter.secondsLeft)
                 return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
@@ -86,7 +94,7 @@ Rectangle {
             font.pixelSize: Math.max(1, stage.unit * 4)
         }
         Rectangle {
-            anchors.bottom: parent.bottom
+            y: progress.above ? 0 : parent.height - height
             width: parent.width * prompter.progress
             height: stage.unit
             color: stage.look.cueColor
