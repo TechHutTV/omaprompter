@@ -1286,6 +1286,10 @@ private slots:
             QCOMPARE(opened["script"].toString(), name.chopped(name.endsWith(".md") ? 3 : 0));
         }
         QCOMPARE(asked.size(), 1);
+        QVERIFY(write(dir.filePath("scripts/a.md.txt"), "three"));
+        QTRY_COMPARE(app.library.scripts().size(), 3);
+        QCOMPARE(app.control.handle({{"command", "script"}, {"value", "a.md"}})["file"].toString(), QString("a.md"));
+        QCOMPARE(app.control.handle({{"command", "script"}, {"value", "-b"}})["file"].toString(), QString("-b.md"));
         QVERIFY(!app.control.handle({{"command", "script"}, {"value", "../settings.json"}})["ok"].toBool());
         QCOMPARE(app.library.title(), QString("-b"));
         run("play");

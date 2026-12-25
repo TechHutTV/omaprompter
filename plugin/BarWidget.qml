@@ -88,7 +88,9 @@ BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: !root.status.running ? "󰯃" : root.status.playing ? "󰐊" : "󰏤"
+    // A bar at the side has room for one mark, and the microphone matters most.
+    text: !root.status.running ? "󰯃" : root.vertical && root.status.listening ? "󰍬"
+      : root.status.playing ? "󰐊" : "󰏤"
     dimmed: !root.status.running
     labelText: !root.status.running || root.vertical ? ""
       : (root.status.listening ? "󰍬 " : "") + Model.clock(root.status.secondsLeft)

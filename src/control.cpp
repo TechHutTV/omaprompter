@@ -157,10 +157,16 @@ QJsonObject Control::handle(const QJsonObject &request) {
         return answer;
     } else if (command == "script") {
         const QString title = request["value"].toString();
+        // "a.md" is the file, even when there is an "a.md.txt" with that title.
         QString file;
-        for (const QVariant &script : m_library->scripts())
-            if (script.toMap()["title"] == title || script.toMap()["file"] == title)
+        for (const QVariant &script : m_library->scripts()) {
+            if (script.toMap()["title"] == title)
                 file = script.toMap()["file"].toString();
+            if (script.toMap()["file"] == title) {
+                file = title;
+                break;
+            }
+        }
         if (file.isEmpty())
             return refuse(tr("There is no script called %1.").arg(title));
         QString why;
