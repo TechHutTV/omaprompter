@@ -97,6 +97,18 @@ o.bind("SUPER + SHIFT + F9", "Omaprompter follows my voice or not", "omaprompter
 
 `omaprompter --help` lists every command. Add `--json` for output a script can read. The commands need the app to be open.
 
+## On the bar
+
+A plugin for Omarchy's bar shows whether the script plays, the time left, and a microphone while the app listens. Click it to play or pause. Right-click it to put the script on the prompter or take it off, move between sections, or go to another script. While the app is closed, a click opens it.
+
+```sh
+ln -s /usr/share/omaprompter/plugin ~/.config/omarchy/plugins/techhuttv.omaprompter
+omarchy-shell shell rescanPlugins
+omarchy plugin enable techhuttv.omaprompter
+```
+
+`omarchy plugin disable techhuttv.omaprompter` takes it off again.
+
 ## Following your voice
 
 Turn on **Follow my voice** under **Scrolling**, or press V. It needs a speech model, which you choose there and download once:
@@ -172,6 +184,8 @@ bin/test
 `src/prompter.cpp` works out where the text is from the clock, `src/promptlayout.cpp` breaks it into lines, and `src/prompttext.cpp` draws it. The preview and the prompter share all three. `src/drmoutput.cpp` finds the displays the desktop leaves alone and puts frames on them, and `src/directview.cpp` draws those frames.
 
 For a voice, `src/speech.cpp` opens the microphone, `src/recogniser.cpp` turns sound into words with ONNX Runtime, `src/follower.cpp` finds them in the script, and `src/voice.cpp` moves the text there.
+
+`plugin/` is the bar plugin. It watches `$XDG_RUNTIME_DIR/omaprompter.json`, where `src/control.cpp` keeps the app's status while it is open, and sends the same commands as a keybinding.
 
 Settings are in `~/.config/omaprompter/settings.json`.
 

@@ -13,7 +13,7 @@ App::App(const Places &places, std::unique_ptr<FilePicker> given, std::unique_pt
     : QObject(parent), settings(places.settings), library(places.library), prompter(&settings),
       output(std::move(direct)), screens(&settings, output.get()), voiceModel(places.voice), ear(std::move(listening)),
       voice(&settings, &prompter, &voiceModel, ear.get()),
-      control(&prompter, &library, &settings, &screens),
+      control(&prompter, &library, &settings, &screens, &voice),
       picker(given ? std::move(given) : std::make_unique<PortalFilePicker>()) {
     connect(&library, &Library::opened, this, [this] { prompter.load(library.text()); });
     connect(&library, &Library::textChanged, this, [this] { prompter.setText(library.text()); });

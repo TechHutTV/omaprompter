@@ -126,6 +126,7 @@
   "The text moves as you read aloud, in English. The microphone is on while the script plays, and what you say stays on this computer.": "The text moves as you read aloud, in English. The microphone is on while the script plays, and what you say stays on this computer.",
   "The words you say pass here, so put it level with the camera's lens. You can also drag it in the preview.": "The words you say pass here, so put it level with the camera's lens. You can also drag it in the preview.",
   "There is already a script called %1.": "There is already a script called %1.",
+  "There is no script called %1.": "There is no script called %1.",
   "This computer is too slow for %1, so the script scrolls at the set speed.": "This computer is too slow for %1, so the script scrolls at the set speed.",
   "This needs a speech model, which comes from huggingface.co. Until it is here, the script scrolls at the set speed.": "This needs a speech model, which comes from huggingface.co. Until it is here, the script scrolls at the set speed.",
   "Title": "Title",

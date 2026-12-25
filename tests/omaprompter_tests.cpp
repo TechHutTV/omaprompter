@@ -1,5 +1,6 @@
 #include <QDir>
 #include <QFile>
+#include <QJSEngine>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -1220,6 +1221,13 @@ private slots:
         QCOMPARE(opened.what, Cli::Invocation::OpenWindow);
         QCOMPARE(opened.request["file"].toString(), dir.filePath("play"));
         QCOMPARE(read({"open", dir.filePath("play")}).request["file"].toString(), dir.filePath("play"));
+        // After "--" a name may start like an option or a command.
+        const auto script = read({"--json", "script", "--", "-notes.md"});
+        QCOMPARE(script.what, Cli::Invocation::Send);
+        QCOMPARE(script.request["value"].toString(), QString("-notes.md"));
+        QVERIFY(script.json);
+        QCOMPARE(read({"script"}).what, Cli::Invocation::Wrong);
+        QCOMPARE(read({"--", dir.filePath("play")}).what, Cli::Invocation::OpenWindow);
     }
 
     void commandsReachTheApp() {
@@ -1269,10 +1277,77 @@ private slots:
         QVERIFY(app.control.handle({{"command", "open"}, {"activationToken", "a-token"}})["ok"].toBool());
         QCOMPARE(qgetenv("XDG_ACTIVATION_TOKEN"), QByteArray("a-token"));
         QCOMPARE(asked.size(), 1);
+        // Another script, by its title or its file.
+        QVERIFY(write(dir.filePath("scripts/-b.md"), "one two"));
+        QTRY_COMPARE(app.library.scripts().size(), 2);
+        for (const QString &name : QStringList{"-b", "a.md", "-b.md"}) {
+            const auto opened = app.control.handle({{"command", "script"}, {"value", name}});
+            QVERIFY(opened["ok"].toBool());
+            QCOMPARE(opened["script"].toString(), name.chopped(name.endsWith(".md") ? 3 : 0));
+        }
+        QCOMPARE(asked.size(), 1);
+        QVERIFY(!app.control.handle({{"command", "script"}, {"value", "../settings.json"}})["ok"].toBool());
+        QCOMPARE(app.library.title(), QString("-b"));
         run("play");
         app.library.create();
         QVERIFY(!run("status")["playing"].toBool());
         QVERIFY(!run("play")["ok"].toBool());
+    }
+
+    void theBarCanFollowAlong() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("scripts"));
+        QVERIFY(write(dir.filePath("scripts/a.md"), verses().toUtf8()));
+        QVERIFY(pretendVoiceModel(dir.filePath("voice")));
+        const QString path = dir.filePath("omaprompter.json");
+        const auto said = [&] { return QJsonDocument::fromJson(contents(path)).object(); };
+        {
+            App app({dir.filePath("settings.json"), dir.filePath("scripts"), dir.filePath("voice")},
+                    std::make_unique<FakePicker>(), nullptr, std::make_unique<FakeEar>());
+            app.settings.set("countdown", 0);
+            app.settings.set("followVoice", true);
+            app.begin();
+            QVERIFY(app.control.listen(dir.filePath("socket")));
+            QCOMPARE(said()["script"].toString(), QString("a"));
+            QVERIFY(!said()["playing"].toBool());
+            QVERIFY(!said()["listening"].toBool());
+            QVERIFY(!(QFile::permissions(path) & (QFile::ReadGroup | QFile::ReadOther)));
+
+            app.prompter.play();
+            QTRY_VERIFY(said()["playing"].toBool());
+            QVERIFY(said()["listening"].toBool());
+            // Again every second, though nobody reads and the text waits.
+            const auto then = said()["time"].toInteger();
+            QTRY_VERIFY(said()["time"].toInteger() > then);
+            app.prompter.pause();
+            QTRY_VERIFY(!said()["playing"].toBool());
+            QVERIFY(!said()["listening"].toBool());
+        }
+        QVERIFY(!QFileInfo::exists(path));
+    }
+
+    void theBarOnlyShowsWhatItUnderstands() {
+        QJSEngine engine;
+        const QByteArray source = contents(QFINDTESTDATA("../plugin/Model.js"));
+        QVERIFY(!source.isEmpty());
+        QVERIFY(!engine.evaluate(source).isError());
+        const auto js = [&](const QString &code) { return engine.evaluate(code).toString(); };
+        for (const QString &bad : QStringList{"undefined", "''", "'{'", "'[]'", "'null'", "'{\"running\":1}'", "'{\"ok\":true,\"running\":false}'"})
+            QCOMPARE(js("status(" + bad + ").running"), QString("false"));
+        engine.evaluate(R"(var s = status(JSON.stringify({ running: true, playing: "yes", countdown: 2, listening: true,
+            script: "<img src=x>\n" + "a".repeat(500), file: 5, secondsLeft: "soon" })))");
+        QCOMPARE(js("s.playing"), QString("true"));
+        QCOMPARE(js("s.script.length"), QString("200"));
+        QVERIFY(js("s.script").startsWith("<img src=x> a"));
+        QCOMPARE(js("s.file + s.secondsLeft"), QString("0"));
+        QCOMPARE(js("status('{\"running\":true,\"countdown\":0}').playing"), QString("false"));
+        QCOMPARE(js("scripts('{\"scripts\":[null,{\"file\":7},{\"file\":\"a.md\",\"title\":\"a\"}]}').map(s => s.title).join()"), QString("a"));
+        QCOMPARE(js("scripts('{\"scripts\":{}}').length"), QString("0"));
+        QCOMPARE(js("clock(59.7) + ' ' + clock(605)"), QString("1:00 10:05"));
+        // Text that may hold anything is never read as markup.
+        const QString menu = contents(QFINDTESTDATA("../plugin/Menu.qml"));
+        QCOMPARE(menu.count(QRegularExpression("\\bText \\{")), menu.count("textFormat: Text.PlainText"));
+        QVERIFY(menu.contains("textFormat: Text.PlainText"));
     }
 
     // Voice

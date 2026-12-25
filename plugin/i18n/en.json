@@ -1,0 +1,15 @@
+{
+  "bar.open": "Open Omaprompter",
+  "bar.play": "Play the script\nRight-click for more",
+  "bar.pause": "Pause the script\nRight-click for more",
+  "menu.newScript": "New script",
+  "menu.left": "%1 left",
+  "menu.microphone": "Microphone on",
+  "menu.restart": "Back to the start",
+  "menu.previous": "Previous section",
+  "menu.next": "Next section",
+  "menu.play": "Play",
+  "menu.pause": "Pause",
+  "menu.shown": "On the prompter",
+  "menu.open": "Open Omaprompter"
+}

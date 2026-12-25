@@ -126,6 +126,7 @@
   "The text moves as you read aloud, in English. The microphone is on while the script plays, and what you say stays on this computer.": "Teksten flytter sig, mens du læser højt på engelsk. Mikrofonen er tændt, mens manuskriptet afspilles, og det, du siger, bliver på denne computer.",
   "The words you say pass here, so put it level with the camera's lens. You can also drag it in the preview.": "Ordene, du siger, passerer her, så sæt den på højde med kameraets objektiv. Du kan også trække den i forhåndsvisningen.",
   "There is already a script called %1.": "Der er allerede et manuskript, der hedder %1.",
+  "There is no script called %1.": "Der er intet manuskript, der hedder %1.",
   "This computer is too slow for %1, so the script scrolls at the set speed.": "Denne computer er for langsom til %1, så manuskriptet ruller med den valgte hastighed.",
   "This needs a speech model, which comes from huggingface.co. Until it is here, the script scrolls at the set speed.": "Det kræver en talemodel, som kommer fra huggingface.co. Indtil den er her, ruller manuskriptet med den valgte hastighed.",
   "Title": "Titel",
