@@ -301,7 +301,10 @@ ApplicationWindow {
                                 target: null
                                 xAxis.enabled: false
                                 cursorShape: Qt.SizeVerCursor
-                                onActiveChanged: from = settings.values.readingLine
+                                onActiveChanged: {
+                                    from = settings.values.readingLine
+                                    preview.forceActiveFocus()
+                                }
                                 onActiveTranslationChanged: if (active)
                                     settings.set("readingLine", Math.round(from + 100 * activeTranslation.y / preview.height))
                             }

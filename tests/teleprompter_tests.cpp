@@ -1639,7 +1639,10 @@ private slots:
                 QTest::mouseMove(desk.window, (from + QPointF(0, by * preview->height() * i / 20)).toPoint());
             QTest::mouseRelease(desk.window, Qt::LeftButton, {}, (from + QPointF(0, by * preview->height())).toPoint());
         };
+        item(desk.window->contentItem(), "editor")->forceActiveFocus();
         drag(.3);
+        // The keys go to the preview with it, for the last bit.
+        QVERIFY(preview->hasActiveFocus());
         QVERIFY2(std::abs(line() - 65) <= 2, qPrintable(QString::number(line())));
         // It is under the pointer, and the words go with it.
         QVERIFY(std::abs(handle->y() + handle->height() / 2 - preview->height() * line() / 100) < 1);
@@ -1654,7 +1657,6 @@ private slots:
         QVERIFY(progress->y() > 0);
 
         // By keys, for whoever sits in front of the camera.
-        preview->forceActiveFocus();
         QTest::keyClick(desk.window, Qt::Key_Down, Qt::ShiftModifier);
         QTest::keyClick(desk.window, Qt::Key_Down, Qt::ShiftModifier);
         QCOMPARE(line(), 7.0);
